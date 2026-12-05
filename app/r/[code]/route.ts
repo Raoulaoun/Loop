@@ -4,7 +4,10 @@ import { type NextRequest, NextResponse } from "next/server";
 export function GET(request: NextRequest, { params }: RouteContext<"/r/[code]">) {
   return params.then(({ code }) => {
     const url = new URL("/", request.nextUrl);
-    const clean = code.replace(/[^A-Za-z0-9]/g, "").slice(0, 20).toUpperCase();
+    const clean = code
+      .replace(/[^A-Za-z0-9]/g, "")
+      .slice(0, 20)
+      .toUpperCase();
     if (clean.length >= 3) url.searchParams.set("ref", clean);
     const res = NextResponse.redirect(url);
     if (clean.length >= 3)

@@ -12,7 +12,16 @@ import { AppError } from "@/lib/errors";
 import { PAYMENT_METHODS, requestTopup, type PaymentMethod } from "@/lib/ledger/credit";
 import { parseUsd, usd } from "@/lib/money";
 import { saveImage } from "@/lib/storage";
-import { addPhoto, createPerk, profileSchema, removePhoto, setPerkState, updatePerk, updateProfile, type PerkInput } from "@/lib/stores/content";
+import {
+  addPhoto,
+  createPerk,
+  profileSchema,
+  removePhoto,
+  setPerkState,
+  updatePerk,
+  updateProfile,
+  type PerkInput,
+} from "@/lib/stores/content";
 import { updateStoreSettings } from "@/lib/stores/settings";
 import { submitStore, updateBusiness } from "@/lib/stores/setup";
 import { transaction } from "@/lib/tx";
@@ -47,7 +56,12 @@ const optInt = z
 /** Switch between stores when a user has more than one. */
 export async function switchStoreAction(form: FormData) {
   const id = String(form.get("storeId") ?? "");
-  (await cookies()).set(STORE_COOKIE, id, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/" });
+  (await cookies()).set(STORE_COOKIE, id, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+  });
   redirect("/store");
 }
 
@@ -57,7 +71,10 @@ export async function businessAction(_: FormState, form: FormData): Promise<Form
   return attempt(async () => {
     const { storeId } = await owner();
     const d = parseForm(
-      z.object({ invoiceEmail: z.email("Check the email address."), registrationNo: z.string().trim().max(40).optional() }),
+      z.object({
+        invoiceEmail: z.email("Check the email address."),
+        registrationNo: z.string().trim().max(40).optional(),
+      }),
       form,
     );
     await updateBusiness(storeId, d);
@@ -71,7 +88,10 @@ export async function submitStoreAction(_: FormState): Promise<FormState> {
     const { storeId, user } = await owner();
     await submitStore(storeId, user.id);
     revalidatePath("/store/setup");
-    return { status: "ok", message: "Sent for review. We usually reply within a day, on WhatsApp." };
+    return {
+      status: "ok",
+      message: "Sent for review. We usually reply within a day, on WhatsApp.",
+    };
   });
 }
 
@@ -83,7 +103,12 @@ export async function profileAction(_: FormState, form: FormData): Promise<FormS
     const d = parseForm(profileSchema, form);
     const { review } = await updateProfile(storeId, d);
     revalidatePath("/store/page");
-    return { status: "ok", message: review ? "Sent for review. Your current page stays up until it's approved." : "Saved." };
+    return {
+      status: "ok",
+      message: review
+        ? "Sent for review. Your current page stays up until it's approved."
+        : "Saved.",
+    };
   });
 }
 
@@ -92,11 +117,18 @@ export async function photoAction(_: FormState, form: FormData): Promise<FormSta
     const { storeId } = await owner();
     const kind = z.enum(["LOGO", "COVER", "GALLERY"]).parse(form.get("kind"));
     const file = form.get("file");
-    if (!(file instanceof File) || file.size === 0) throw new AppError("INVALID_INPUT", "Choose a photo first.", { fields: { file: "Choose a photo first." } });
+    if (!(file instanceof File) || file.size === 0)
+      throw new AppError("INVALID_INPUT", "Choose a photo first.", {
+        fields: { file: "Choose a photo first." },
+      });
     const url = await saveImage(file, `stores/${storeId}`, kind === "LOGO" ? 800 : 2000);
     const photo = await addPhoto(storeId, kind, url);
     revalidatePath("/store/page");
-    return { status: "ok", message: photo.reviewStatus === "WAITING" ? "Uploaded. It shows once we approve it." : "Uploaded." };
+    return {
+      status: "ok",
+      message:
+        photo.reviewStatus === "WAITING" ? "Uploaded. It shows once we approve it." : "Uploaded.",
+    };
   });
 }
 
@@ -145,10 +177,15 @@ export async function perkAction(_: FormState, form: FormData): Promise<FormStat
     let message: string;
     if (d.perkId) {
       const { review } = await updatePerk(storeId, d.perkId, input);
-      message = review ? "Sent for review. The current version stays live until it's approved." : "Saved.";
+      message = review
+        ? "Sent for review. The current version stays live until it's approved."
+        : "Saved.";
     } else {
       const perk = await createPerk(storeId, input);
-      message = perk.status === "IN_REVIEW" ? "Sent for review. It goes live once approved." : "Perk saved.";
+      message =
+        perk.status === "IN_REVIEW"
+          ? "Sent for review. It goes live once approved."
+          : "Perk saved.";
     }
     revalidatePath("/store/perks");
     redirect(`/store/perks?saved=${encodeURIComponent(message)}`);
@@ -161,7 +198,16 @@ export async function perkStateAction(_: FormState, form: FormData): Promise<For
     const action = z.enum(["pause", "resume", "end", "submit", "delete"]).parse(form.get("action"));
     await setPerkState(storeId, String(form.get("perkId")), action);
     revalidatePath("/store/perks");
-    return { status: "ok", message: { pause: "Paused.", resume: "Live again.", end: "Ended.", submit: "Sent for review.", delete: "Deleted." }[action] };
+    return {
+      status: "ok",
+      message: {
+        pause: "Paused.",
+        resume: "Live again.",
+        end: "Ended.",
+        submit: "Sent for review.",
+        delete: "Deleted.",
+      }[action],
+    };
   });
 }
 
@@ -171,8 +217,19 @@ export async function validateAction(_: FormState, form: FormData): Promise<Form
   return attempt(async () => {
     const ctx = await storeForAction({ ownerOnly: false });
     if (!ctx) throw new AppError("FORBIDDEN");
-    const d = parseForm(z.object({ code: z.string().trim().min(4, "Enter the member's code."), total: money("total", "Enter the order total, like 45 or 45.50.") }), form);
-    const res = await validateCode({ storeId: ctx.storeId, userId: ctx.user.id, code: d.code, orderTotalCents: d.total });
+    const d = parseForm(
+      z.object({
+        code: z.string().trim().min(4, "Enter the member's code."),
+        total: money("total", "Enter the order total, like 45 or 45.50."),
+      }),
+      form,
+    );
+    const res = await validateCode({
+      storeId: ctx.storeId,
+      userId: ctx.user.id,
+      code: d.code,
+      orderTotalCents: d.total,
+    });
     revalidatePath("/store/validate");
     return {
       status: "ok",
@@ -188,16 +245,26 @@ export async function flagAction(_: FormState, form: FormData): Promise<FormStat
     const d = parseForm(
       z.object({
         leadId: z.string(),
-        reason: z.enum(["WRONG_NUMBER", "NO_REPLY", "DUPLICATE", "OTHER"], { message: "Pick a reason." }),
+        reason: z.enum(["WRONG_NUMBER", "NO_REPLY", "DUPLICATE", "OTHER"], {
+          message: "Pick a reason.",
+        }),
         note: z.string().trim().max(300).optional(),
       }),
       form,
     );
-    const res = await flagLead({ storeId, userId: user.id, leadId: d.leadId, reason: d.reason, note: d.note });
+    const res = await flagLead({
+      storeId,
+      userId: user.id,
+      leadId: d.leadId,
+      reason: d.reason,
+      note: d.note,
+    });
     revalidatePath("/store/leads");
     return {
       status: "ok",
-      message: res.autoAccepted ? "Flag accepted: the number doesn't work on WhatsApp, so the credit is back." : "Flag sent. Loop will review it.",
+      message: res.autoAccepted
+        ? "Flag accepted: the number doesn't work on WhatsApp, so the credit is back."
+        : "Flag sent. Loop will review it.",
     };
   });
 }
@@ -211,19 +278,35 @@ export async function topupAction(_: FormState, form: FormData): Promise<FormSta
       z.object({
         pack: z.coerce.number({ message: "Pick a pack." }).int(),
         reference: z.string().optional(),
-        method: z.enum(Object.keys(PAYMENT_METHODS) as [PaymentMethod, ...PaymentMethod[]], { message: "Pick how you paid." }),
+        method: z.enum(Object.keys(PAYMENT_METHODS) as [PaymentMethod, ...PaymentMethod[]], {
+          message: "Pick how you paid.",
+        }),
       }),
       form,
     );
     const t = await transaction(async (tx) => {
       const open = await tx.topupRequest.count({ where: { storeId, status: "REPORTED" } });
-      if (open >= 3) throw new AppError("INVALID_INPUT", "You already have 3 payments waiting. We'll confirm them first.");
+      if (open >= 3)
+        throw new AppError(
+          "INVALID_INPUT",
+          "You already have 3 payments waiting. We'll confirm them first.",
+        );
       const t = await requestTopup(tx, storeId, d.pack, d.method, new Date(), d.reference);
-      await tx.auditLog.create({ data: { actorId: user.id, action: "topup.report", target: `store:${storeId}`, data: { reference: t.reference } } });
+      await tx.auditLog.create({
+        data: {
+          actorId: user.id,
+          action: "topup.report",
+          target: `store:${storeId}`,
+          data: { reference: t.reference },
+        },
+      });
       return t;
     });
     revalidatePath("/store/balance");
-    return { status: "ok", message: `Thanks. We'll confirm payment ${t.reference} and add ${usd(t.packCreditCents)} credit, usually within a day.` };
+    return {
+      status: "ok",
+      message: `Thanks. We'll confirm payment ${t.reference} and add ${usd(t.packCreditCents)} credit, usually within a day.`,
+    };
   });
 }
 
@@ -231,7 +314,11 @@ export async function storeSettingsAction(_: FormState, form: FormData): Promise
   return attempt(async () => {
     const { storeId, user } = await owner();
     const d = parseForm(z.object({ cap: money("cap"), alerts: z.string().optional() }), form);
-    await updateStoreSettings(storeId, { monthlyCapCents: d.cap, alertsOn: d.alerts === "on" }, user.id);
+    await updateStoreSettings(
+      storeId,
+      { monthlyCapCents: d.cap, alertsOn: d.alerts === "on" },
+      user.id,
+    );
     revalidatePath("/store/balance");
     return { status: "ok", message: "Saved." };
   });

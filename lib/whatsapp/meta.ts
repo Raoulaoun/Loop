@@ -7,7 +7,8 @@ import { TEMPLATES } from "./templates";
  *   WHATSAPP_PROVIDER=meta
  *   WHATSAPP_API_URL=https://graph.facebook.com/v21.0/<PHONE_NUMBER_ID>
  *   WHATSAPP_API_KEY=<permanent system-user access token>
- *   WHATSAPP_WEBHOOK_SECRET=<app secret> (verifies X-Hub-Signature-256; also the webhook verify token)
+ *   WHATSAPP_WEBHOOK_SECRET=<Meta app secret> (verifies X-Hub-Signature-256 on status webhooks)
+ *   WHATSAPP_VERIFY_TOKEN=<any random string> (typed into Meta's webhook setup; checked by GET)
  * Each template in templates.ts must exist in WhatsApp Manager with the same name,
  * language "en", and its variables as {{1}}, {{2}}… in the order listed there.
  * auth_code must be an Authentication template (Meta adds the copy-code button).
@@ -59,6 +60,8 @@ export function metaProvider(): WhatsAppProvider {
     },
     async parseStatusWebhook(req) {
       const raw = await req.text();
+      if (!secret && process.env.NODE_ENV === "production")
+        throw new Error("WHATSAPP_WEBHOOK_SECRET is required to accept webhooks");
       if (secret) {
         const sig = req.headers.get("x-hub-signature-256") ?? "";
         const expected = "sha256=" + createHmac("sha256", secret).update(raw).digest("hex");

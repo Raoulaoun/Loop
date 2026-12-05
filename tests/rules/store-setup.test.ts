@@ -3,7 +3,13 @@ import { db } from "@/lib/db";
 import { getStoreMoney } from "@/lib/ledger";
 import { isPerkVisible } from "@/lib/perks/visibility";
 import { decideReview } from "@/lib/review";
-import { addPhoto, createPerk, setPerkState, updatePerk, updateProfile } from "@/lib/stores/content";
+import {
+  addPhoto,
+  createPerk,
+  setPerkState,
+  updatePerk,
+  updateProfile,
+} from "@/lib/stores/content";
 import { setupSteps, submitStore, updateBusiness } from "@/lib/stores/setup";
 import { credit, makeAdmin, makePerk, makeStore } from "../helpers";
 
@@ -26,7 +32,9 @@ describe("store setup and review (milestones 6 and 7)", () => {
     const steps = await setupSteps(db, store.id);
     expect(steps).toHaveLength(5);
     expect(steps.filter((s) => s.done).map((s) => s.key)).toEqual(["account"]);
-    await expect(submitStore(store.id, owner.id)).rejects.toMatchObject({ code: "SETUP_INCOMPLETE" });
+    await expect(submitStore(store.id, owner.id)).rejects.toMatchObject({
+      code: "SETUP_INCOMPLETE",
+    });
   });
 
   it("before launch, edits apply directly; submitting puts one STORE item in the queue", async () => {
@@ -35,36 +43,53 @@ describe("store setup and review (milestones 6 and 7)", () => {
     expect(profile.about).toBe("Shoes and bags");
     expect(profile.pendingJson).toBeNull();
     await submitStore(store.id, owner.id);
-    const s = await db.store.findUniqueOrThrow({ where: { id: store.id }, include: { perks: true, photos: true } });
+    const s = await db.store.findUniqueOrThrow({
+      where: { id: store.id },
+      include: { perks: true, photos: true },
+    });
     expect(s.status).toBe("IN_REVIEW");
     expect(s.perks.map((p) => p.status)).toEqual(["IN_REVIEW"]);
     expect(s.photos.map((p) => p.reviewStatus)).toEqual(["WAITING"]);
-    expect(await db.reviewItem.count({ where: { kind: "STORE", refId: store.id, status: "WAITING" } })).toBe(1);
+    expect(
+      await db.reviewItem.count({ where: { kind: "STORE", refId: store.id, status: "WAITING" } }),
+    ).toBe(1);
   });
 
   it("approving the store and confirming credit makes its perk visible", async () => {
     const admin = await makeAdmin();
     const { store, owner } = await readyStore();
     await submitStore(store.id, owner.id);
-    const item = await db.reviewItem.findFirstOrThrow({ where: { kind: "STORE", refId: store.id } });
+    const item = await db.reviewItem.findFirstOrThrow({
+      where: { kind: "STORE", refId: store.id },
+    });
     await decideReview(item.id, "approve", admin.id);
-    const s = await db.store.findUniqueOrThrow({ where: { id: store.id }, include: { perks: true } });
+    const s = await db.store.findUniqueOrThrow({
+      where: { id: store.id },
+      include: { perks: true },
+    });
     // No credit yet: approved, then paused for balance.
     expect(s.status).toBe("PAUSED");
     expect(s.pauseReason).toBe("BALANCE");
     expect(s.liveAt).not.toBeNull();
     expect(s.perks[0].status).toBe("LIVE");
     expect(await isPerkVisible(db, s.perks[0].id)).toBe(false);
-    await expect(decideReview(item.id, "approve", admin.id)).rejects.toMatchObject({ code: "REVIEW_DONE" });
+    await expect(decideReview(item.id, "approve", admin.id)).rejects.toMatchObject({
+      code: "REVIEW_DONE",
+    });
   });
 
   it("approval with founding credit goes live straight away", async () => {
     const admin = await makeAdmin();
     const { store, owner } = await readyStore();
     await submitStore(store.id, owner.id);
-    const item = await db.reviewItem.findFirstOrThrow({ where: { kind: "STORE", refId: store.id } });
+    const item = await db.reviewItem.findFirstOrThrow({
+      where: { kind: "STORE", refId: store.id },
+    });
     await decideReview(item.id, "approve", admin.id, { foundingCredit: true });
-    const s = await db.store.findUniqueOrThrow({ where: { id: store.id }, include: { perks: true } });
+    const s = await db.store.findUniqueOrThrow({
+      where: { id: store.id },
+      include: { perks: true },
+    });
     expect(s.status).toBe("LIVE");
     expect((await getStoreMoney(db, store.id)).available).toBe(20 * store.leadPriceCents);
     expect(await isPerkVisible(db, s.perks[0].id)).toBe(true);
@@ -76,10 +101,17 @@ describe("store setup and review (milestones 6 and 7)", () => {
     const admin = await makeAdmin();
     const { store, owner } = await readyStore();
     await submitStore(store.id, owner.id);
-    const item = await db.reviewItem.findFirstOrThrow({ where: { kind: "STORE", refId: store.id } });
-    await expect(decideReview(item.id, "changes", admin.id)).rejects.toMatchObject({ code: "NOTE_REQUIRED" });
+    const item = await db.reviewItem.findFirstOrThrow({
+      where: { kind: "STORE", refId: store.id },
+    });
+    await expect(decideReview(item.id, "changes", admin.id)).rejects.toMatchObject({
+      code: "NOTE_REQUIRED",
+    });
     await decideReview(item.id, "changes", admin.id, { note: "Use a clearer logo" });
-    const s = await db.store.findUniqueOrThrow({ where: { id: store.id }, include: { perks: true } });
+    const s = await db.store.findUniqueOrThrow({
+      where: { id: store.id },
+      include: { perks: true },
+    });
     expect(s.status).toBe("SETTING_UP");
     expect(s.perks[0].status).toBe("DRAFT");
   });
@@ -96,7 +128,9 @@ describe("store setup and review (milestones 6 and 7)", () => {
     expect(mid.value).toBe(before.value);
     expect(mid.status).toBe("LIVE");
     expect(mid.pendingJson).toMatchObject({ value: "25" });
-    const item = await db.reviewItem.findFirstOrThrow({ where: { kind: "PERK", refId: perk.id, status: "WAITING" } });
+    const item = await db.reviewItem.findFirstOrThrow({
+      where: { kind: "PERK", refId: perk.id, status: "WAITING" },
+    });
     await decideReview(item.id, "approve", admin.id);
     const after = await db.perk.findUniqueOrThrow({ where: { id: perk.id } });
     expect(after.value).toBe("25");
@@ -110,15 +144,21 @@ describe("store setup and review (milestones 6 and 7)", () => {
     const p = await db.storeProfile.findUniqueOrThrow({ where: { storeId: store.id } });
     expect(p.about).toBeNull();
     expect(p.pendingJson).toMatchObject({ about: "New text" });
-    const item = await db.reviewItem.findFirstOrThrow({ where: { kind: "PROFILE", refId: store.id } });
+    const item = await db.reviewItem.findFirstOrThrow({
+      where: { kind: "PROFILE", refId: store.id },
+    });
     await decideReview(item.id, "approve", admin.id);
-    expect((await db.storeProfile.findUniqueOrThrow({ where: { storeId: store.id } })).about).toBe("New text");
+    expect((await db.storeProfile.findUniqueOrThrow({ where: { storeId: store.id } })).about).toBe(
+      "New text",
+    );
 
     const photo = await addPhoto(store.id, "COVER", "/x/c.webp");
     expect(photo.reviewStatus).toBe("WAITING");
     const pi = await db.reviewItem.findFirstOrThrow({ where: { kind: "PHOTO", refId: photo.id } });
     await decideReview(pi.id, "reject", admin.id, { note: "Blurry" });
-    expect((await db.storePhoto.findUniqueOrThrow({ where: { id: photo.id } })).reviewStatus).toBe("REJECTED");
+    expect((await db.storePhoto.findUniqueOrThrow({ where: { id: photo.id } })).reviewStatus).toBe(
+      "REJECTED",
+    );
   });
 
   it("allows at most 3 active perks and only resumes a paused perk when there's room", async () => {
@@ -126,7 +166,9 @@ describe("store setup and review (milestones 6 and 7)", () => {
     const a = await makePerk(store.id);
     await makePerk(store.id);
     await makePerk(store.id);
-    await expect(createPerk(store.id, perkInput)).rejects.toMatchObject({ code: "TOO_MANY_LIVE_PERKS" });
+    await expect(createPerk(store.id, perkInput)).rejects.toMatchObject({
+      code: "TOO_MANY_LIVE_PERKS",
+    });
     await setPerkState(store.id, a.id, "pause");
     const fresh = await createPerk(store.id, perkInput);
     expect(fresh.status).toBe("IN_REVIEW");

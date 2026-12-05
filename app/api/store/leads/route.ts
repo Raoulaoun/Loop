@@ -13,13 +13,28 @@ const cell = (v: string) => {
 export async function GET() {
   const ctx = await storeForAction({ ownerOnly: true });
   if (!ctx) return Response.json({ code: "FORBIDDEN" }, { status: 403 });
-  const store = await db.store.findUniqueOrThrow({ where: { id: ctx.storeId }, select: { slug: true } });
+  const store = await db.store.findUniqueOrThrow({
+    where: { id: ctx.storeId },
+    select: { slug: true },
+  });
   const leads = await storeLeads(ctx.storeId);
   const rows = [
     ["Name", "WhatsApp", "Perk", "Date"],
-    ...leads.map((l) => [l.member.user.name ?? "", l.member.user.phone, perkTitle(l.claim.perk), l.createdAt.toISOString().slice(0, 10)]),
+    ...leads.map((l) => [
+      l.member.user.name ?? "",
+      l.member.user.phone,
+      perkTitle(l.claim.perk),
+      l.createdAt.toISOString().slice(0, 10),
+    ]),
   ];
-  await db.auditLog.create({ data: { actorId: ctx.user.id, action: "leads.export", target: `store:${ctx.storeId}`, data: { rows: leads.length } } });
+  await db.auditLog.create({
+    data: {
+      actorId: ctx.user.id,
+      action: "leads.export",
+      target: `store:${ctx.storeId}`,
+      data: { rows: leads.length },
+    },
+  });
   return new Response(rows.map((r) => r.map(cell).join(",")).join("\r\n"), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

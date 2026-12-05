@@ -1,0 +1,27 @@
+import { safeEqual } from "@/lib/auth/secret";
+import { metaProvider } from "@/lib/whatsapp/meta";
+import { applyStatuses } from "@/lib/whatsapp/statuses";
+
+// WhatsApp Cloud API webhook: Meta calls GET once to verify the URL, then POSTs
+// delivery statuses. Configure it in the Meta app under WhatsApp → Configuration.
+
+export async function GET(req: Request) {
+  const url = new URL(req.url);
+  const token = process.env.WHATSAPP_VERIFY_TOKEN;
+  const given = url.searchParams.get("hub.verify_token") ?? "";
+  if (url.searchParams.get("hub.mode") === "subscribe" && token && safeEqual(given, token))
+    return new Response(url.searchParams.get("hub.challenge") ?? "", { status: 200 });
+  return new Response("Forbidden", { status: 403 });
+}
+
+export async function POST(req: Request) {
+  if (process.env.WHATSAPP_PROVIDER !== "meta") return new Response("Not found", { status: 404 });
+  try {
+    const updates = await metaProvider().parseStatusWebhook(req);
+    const changed = await applyStatuses(updates);
+    return Response.json({ ok: true, changed });
+  } catch (e) {
+    console.error("[whatsapp] webhook rejected", e instanceof Error ? e.message : e);
+    return new Response("Bad request", { status: 400 });
+  }
+}

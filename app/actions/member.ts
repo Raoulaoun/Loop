@@ -11,7 +11,14 @@ import { withdrawStoreConsent } from "@/lib/members/consent";
 /** Claim button on /s/[storeSlug]. Signed-out visitors go to /join and come back. */
 export async function claimAction(_: FormState, form: FormData): Promise<FormState> {
   return attempt(async () => {
-    const d = parseForm(z.object({ perkId: z.string().min(1), slug: z.string().min(1), optIn: z.string().optional() }), form);
+    const d = parseForm(
+      z.object({
+        perkId: z.string().min(1),
+        slug: z.string().min(1),
+        optIn: z.string().optional(),
+      }),
+      form,
+    );
     const me = await getCurrentUser();
     const back = `/s/${encodeURIComponent(d.slug)}`;
     if (!me) redirect(`/join?next=${encodeURIComponent(back)}`);
@@ -58,7 +65,10 @@ export async function updateProfileAction(_: FormState, form: FormData): Promise
     );
     await db.$transaction([
       db.user.update({ where: { id: me.id }, data: { name: d.name } }),
-      db.member.update({ where: { id: me.member.id }, data: { area: d.area || null, ageBand: d.ageBand || null } }),
+      db.member.update({
+        where: { id: me.member.id },
+        data: { area: d.area || null, ageBand: d.ageBand || null },
+      }),
     ]);
     return { status: "ok", message: "Saved." };
   });

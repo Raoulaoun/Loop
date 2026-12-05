@@ -720,7 +720,7 @@ async function main() {
     await db.setting.create({ data: { key, value } });
   }
 
-  // Admin (Raoul). Test number; give your real number the ADMIN role by hand (see README).
+  // Admin (Raoul). Test number; give your real number the ADMIN role with `npm run admin:grant` (see README).
   const admin = await db.user.create({
     data: {
       phone: testPhone("+961 70 000 001"),

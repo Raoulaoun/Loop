@@ -17,8 +17,8 @@ export function StoreAvatar({
   const cls =
     size === "lg" ? "size-20 text-2xl" : size === "sm" ? "size-10 text-sm" : "size-12 text-base";
   if (logo)
-    // eslint-disable-next-line @next/next/no-img-element
     return (
+      // eslint-disable-next-line @next/next/no-img-element
       <img
         src={logo.url}
         alt=""

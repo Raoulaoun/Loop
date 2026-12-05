@@ -91,7 +91,7 @@ export async function computePartnerEarnings(monthKey: string) {
     const revenueCents =
       p.type === "CREATOR"
         ? await creatorRevenue(p.id, p.months, monthKey)
-        : await introducerRevenue(p.id, settings.introducerMonths, monthKey);
+        : await introducerRevenue(p.id, p.months, monthKey);
     const share = shareCents(revenueCents, p.shareBps);
     const existing = await db.partnerEarning.findUnique({
       where: { partnerId_month: { partnerId: p.id, month: monthKey } },

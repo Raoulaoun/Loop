@@ -369,3 +369,13 @@ export function DefinitionRow({ label, children }: { label: ReactNode; children:
     </div>
   );
 }
+
+/** Message passed back in ?done= after an admin action (see app/actions/admin.ts). */
+export function DoneNotice({ value }: { value: string | string[] | undefined }) {
+  const msg = [value].flat()[0];
+  return msg ? (
+    <Notice tone="ok">
+      <span role="status">{msg.slice(0, 200)}</span>
+    </Notice>
+  ) : null;
+}
