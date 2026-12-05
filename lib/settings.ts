@@ -30,6 +30,13 @@ export const settingSchemas = {
   creditExpiryMonths: z.number().int().positive(),
   // A store can have at most this many LIVE perks.
   maxLivePerksPerStore: z.number().int().positive(),
+  // Where stores send money, per payment method (shown on the Balance page).
+  paymentDetails: z.object({
+    WHISH: z.string(),
+    OMT: z.string(),
+    BANK: z.string(),
+    CASH: z.string(),
+  }),
 } as const;
 
 export type SettingKey = keyof typeof settingSchemas;
@@ -51,6 +58,12 @@ export const settingDefaults: { [K in SettingKey]: SettingValue<K> } = {
   pendingDays: 7,
   creditExpiryMonths: 12,
   maxLivePerksPerStore: 3,
+  paymentDetails: {
+    WHISH: "Send to Loop's Whish number. Ask us on WhatsApp for it.",
+    OMT: "Send by OMT to Loop. Ask us on WhatsApp for the name.",
+    BANK: "Transfer to Loop's bank account. Ask us on WhatsApp for the details.",
+    CASH: "We collect cash in Beirut. Message us on WhatsApp to arrange.",
+  },
 };
 
 type Reader = Pick<Tx, "setting">;

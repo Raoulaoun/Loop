@@ -26,23 +26,41 @@ export function splitLink(link: string | undefined): { website?: string; instagr
  */
 export async function createStore(
   userId: string,
-  input: { storeName: string; ownerName: string; email?: string; categoryId: string; link?: string; sellType: SellType; introducerCode?: string },
+  input: {
+    storeName: string;
+    ownerName: string;
+    email?: string;
+    categoryId: string;
+    link?: string;
+    sellType: SellType;
+    introducerCode?: string;
+  },
 ) {
   const name = input.storeName.trim().replace(/\s+/g, " ").slice(0, 60);
-  if (!name) throw new AppError("INVALID_INPUT", undefined, { fields: { storeName: "Add your store's name." } });
+  if (!name)
+    throw new AppError("INVALID_INPUT", undefined, {
+      fields: { storeName: "Add your store's name." },
+    });
 
   return transaction(async (tx) => {
     const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
     if (!user.verifiedAt) throw new AppError("NOT_SIGNED_IN");
     const category = await tx.category.findUnique({ where: { id: input.categoryId } });
-    if (!category) throw new AppError("INVALID_INPUT", undefined, { fields: { categoryId: "Pick a category." } });
+    if (!category)
+      throw new AppError("INVALID_INPUT", undefined, {
+        fields: { categoryId: "Pick a category." },
+      });
 
     let slug = slugify(name);
-    for (let i = 2; await tx.store.findUnique({ where: { slug } }); i++) slug = `${slugify(name)}-${i}`;
+    for (let i = 2; await tx.store.findUnique({ where: { slug } }); i++)
+      slug = `${slugify(name)}-${i}`;
 
     const code = input.introducerCode ? normalizePartnerCode(input.introducerCode) : "";
     const introducer = code ? await tx.partner.findUnique({ where: { code } }) : null;
-    const introducerId = introducer && introducer.status === "APPROVED" && introducer.type === "STORE_INTRODUCER" ? introducer.id : null;
+    const introducerId =
+      introducer && introducer.status === "APPROVED" && introducer.type === "STORE_INTRODUCER"
+        ? introducer.id
+        : null;
 
     await tx.user.update({
       where: { id: userId },

@@ -43,3 +43,4 @@ lib/generated
 
 # but keep the template
 !.env.example
+/.uploads

@@ -13,7 +13,8 @@ import { getAllSettings } from "@/lib/settings";
 
 export const metadata: Metadata = { title: "Earn with Loop" };
 
-const pct = (bps: number) => `${(bps / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+const pct = (bps: number) =>
+  `${(bps / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
 
 export default async function EarnPage() {
   const [user, s] = await Promise.all([getCurrentUser(), getAllSettings(db)]);
@@ -34,20 +35,22 @@ export default async function EarnPage() {
 
         <Section title="Two ways to earn">
           <div className="grid gap-4 md:grid-cols-2">
-            <div className="rounded-2xl border border-mint-line bg-white p-6">
+            <div className="border-mint-line rounded-2xl border bg-white p-6">
               <h3 className="text-lg font-medium">Creators</h3>
-              <p className="mt-2 text-4xl font-medium text-emerald">{pct(s.partnerShareBps)}</p>
-              <p className="mt-2 text-[15px] text-muted">
-                of what stores pay for leads from members who join with your code, for {s.partnerMonths} months from each
-                member joining.
+              <p className="text-emerald mt-2 text-4xl font-medium">{pct(s.partnerShareBps)}</p>
+              <p className="text-muted mt-2 text-[15px]">
+                of what stores pay for leads from members who join with your code, for{" "}
+                {s.partnerMonths} months from each member joining.
               </p>
             </div>
-            <div className="rounded-2xl border border-mint-line bg-white p-6">
+            <div className="border-mint-line rounded-2xl border bg-white p-6">
               <h3 className="text-lg font-medium">Store introducers</h3>
-              <p className="mt-2 text-4xl font-medium text-emerald">from {pct(s.introducerShareBps)}</p>
-              <p className="mt-2 text-[15px] text-muted">
-                of the top-ups paid by stores you introduce, for {s.introducerMonths} months from the store going live.
-                Your rate is agreed when we approve you.
+              <p className="text-emerald mt-2 text-4xl font-medium">
+                from {pct(s.introducerShareBps)}
+              </p>
+              <p className="text-muted mt-2 text-[15px]">
+                of the top-ups paid by stores you introduce, for {s.introducerMonths} months from
+                the store going live. Your rate is agreed when we approve you.
               </p>
             </div>
           </div>
@@ -73,7 +76,7 @@ export default async function EarnPage() {
         </Section>
 
         <Section id="apply" title="Apply">
-          <div className="max-w-xl rounded-3xl border border-mint-line bg-white p-6">
+          <div className="border-mint-line max-w-xl rounded-3xl border bg-white p-6">
             {user?.partner ? (
               <Notice tone="ok">You&apos;ve already applied. We&apos;ll reply on WhatsApp.</Notice>
             ) : (
@@ -92,17 +95,39 @@ export default async function EarnPage() {
                   <Input id="name" name="name" defaultValue={user?.name ?? ""} maxLength={80} />
                   <FieldError name="name" />
                 </Field>
-                <Field label="Name people know you by" htmlFor="displayName" hint="Your page, brand or agency.">
-                  <Input id="displayName" name="displayName" maxLength={80} placeholder="e.g. Beirut Deals" />
+                <Field
+                  label="Name people know you by"
+                  htmlFor="displayName"
+                  hint="Your page, brand or agency."
+                >
+                  <Input
+                    id="displayName"
+                    name="displayName"
+                    maxLength={80}
+                    placeholder="e.g. Beirut Deals"
+                  />
                   <FieldError name="displayName" />
                 </Field>
                 <Field label="Link" htmlFor="link" optional>
-                  <Input id="link" name="link" maxLength={200} placeholder="instagram.com/yourpage" />
+                  <Input
+                    id="link"
+                    name="link"
+                    maxLength={200}
+                    placeholder="instagram.com/yourpage"
+                  />
                 </Field>
-                <Field label="Your audience or the stores you work with" htmlFor="audience" optional>
+                <Field
+                  label="Your audience or the stores you work with"
+                  htmlFor="audience"
+                  optional
+                >
                   <Textarea id="audience" name="audience" maxLength={500} rows={3} />
                 </Field>
-                {user ? <p className="text-sm text-muted">Applying as {formatPhone(user.phone)}</p> : <PhoneInput />}
+                {user ? (
+                  <p className="text-muted text-sm">Applying as {formatPhone(user.phone)}</p>
+                ) : (
+                  <PhoneInput />
+                )}
                 <SubmitButton full pendingText="Sending…">
                   {user ? "Send application" : "Send me a code"}
                 </SubmitButton>

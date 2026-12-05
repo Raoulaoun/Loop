@@ -1,6 +1,14 @@
 "use client";
 
-import { createContext, useActionState, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useActionState,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useFormStatus } from "react-dom";
 import type { FormState } from "@/lib/actions";
 import { buttonClass, cx, Notice } from "./ui";
@@ -58,7 +66,7 @@ export function useFormResult() {
 export function FieldError({ name }: { name: string }) {
   const state = useContext(StateContext);
   const msg = state.fields?.[name];
-  return msg ? <p className="text-[13px] text-chip-red">{msg}</p> : null;
+  return msg ? <p className="text-chip-red text-[13px]">{msg}</p> : null;
 }
 
 export function SubmitButton({
@@ -70,7 +78,9 @@ export function SubmitButton({
   className,
   name,
   value,
+  disabled,
 }: {
+  disabled?: boolean;
   children: ReactNode;
   variant?: Parameters<typeof buttonClass>[0];
   size?: "md" | "sm" | "lg";
@@ -82,13 +92,27 @@ export function SubmitButton({
 }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" name={name} value={value} disabled={pending} className={cx(buttonClass(variant, size, full), className)}>
+    <button
+      type="submit"
+      name={name}
+      value={value}
+      disabled={pending || disabled}
+      className={cx(buttonClass(variant, size, full), className)}
+    >
       {pending ? (pendingText ?? "Working…") : children}
     </button>
   );
 }
 
-export function CopyButton({ text, label = "Copy", className }: { text: string; label?: string; className?: string }) {
+export function CopyButton({
+  text,
+  label = "Copy",
+  className,
+}: {
+  text: string;
+  label?: string;
+  className?: string;
+}) {
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -105,7 +129,17 @@ export function CopyButton({ text, label = "Copy", className }: { text: string; 
   );
 }
 
-export function ShareButton({ text, url, label = "Share", className }: { text: string; url: string; label?: string; className?: string }) {
+export function ShareButton({
+  text,
+  url,
+  label = "Share",
+  className,
+}: {
+  text: string;
+  url: string;
+  label?: string;
+  className?: string;
+}) {
   const [done, setDone] = useState(false);
   return (
     <button
@@ -127,7 +161,11 @@ export function ShareButton({ text, url, label = "Share", className }: { text: s
 }
 
 /** Character counter for a textarea (the "0 / 240" on the canvas). */
-export function CountedTextarea({ max, defaultValue, ...props }: React.ComponentProps<"textarea"> & { max: number }) {
+export function CountedTextarea({
+  max,
+  defaultValue,
+  ...props
+}: React.ComponentProps<"textarea"> & { max: number }) {
   const [n, setN] = useState(String(defaultValue ?? "").length);
   return (
     <div className="flex flex-col gap-1">
@@ -136,9 +174,9 @@ export function CountedTextarea({ max, defaultValue, ...props }: React.Component
         defaultValue={defaultValue}
         maxLength={max}
         onChange={(e) => setN(e.target.value.length)}
-        className="min-h-24 w-full rounded-xl border border-mint-edge bg-white px-3.5 py-3 text-[15px] leading-relaxed focus:border-emerald focus:outline-none"
+        className="border-mint-edge focus:border-emerald min-h-24 w-full rounded-xl border bg-white px-3.5 py-3 text-[15px] leading-relaxed focus:outline-none"
       />
-      <p className="self-end text-xs text-muted">
+      <p className="text-muted self-end text-xs">
         {n} / {max}
       </p>
     </div>

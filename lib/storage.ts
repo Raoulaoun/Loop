@@ -50,7 +50,13 @@ export async function saveImage(file: File, folder: string, maxSide = 2000): Pro
   const remote = s3();
   if (remote) {
     await remote.client.send(
-      new PutObjectCommand({ Bucket: remote.bucket, Key: key, Body: body, ContentType: "image/webp", CacheControl: "public, max-age=31536000, immutable" }),
+      new PutObjectCommand({
+        Bucket: remote.bucket,
+        Key: key,
+        Body: body,
+        ContentType: "image/webp",
+        CacheControl: "public, max-age=31536000, immutable",
+      }),
     );
     return `${remote.publicUrl}/${key}`;
   }

@@ -41,7 +41,14 @@ export function newThisWeek(perks: { createdAt: Date }[], now = new Date()) {
 export async function getPublicStore(slug: string) {
   const store = await db.store.findUnique({
     where: { slug },
-    include: { ...storeInclude, perks: { where: { status: { in: ["LIVE", "PAUSED"] } }, orderBy: { createdAt: "asc" }, include: { store: true } } },
+    include: {
+      ...storeInclude,
+      perks: {
+        where: { status: { in: ["LIVE", "PAUSED"] } },
+        orderBy: { createdAt: "asc" },
+        include: { store: true },
+      },
+    },
   });
   if (!store || !["LIVE", "PAUSED"].includes(store.status)) return null;
   const visible = new Set((await visiblePerks(db, store.perks)).map((p) => p.id));

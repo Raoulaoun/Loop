@@ -14,7 +14,14 @@ export const pendingSchema = z.object({
   purpose: z.enum(["signin", "join", "store", "partner"]),
   next: z.string().optional(),
   devCode: z.string().optional(),
-  join: z.object({ name: z.string(), invite: z.string().optional(), alerts: z.boolean(), consent: z.boolean() }).optional(),
+  join: z
+    .object({
+      name: z.string(),
+      invite: z.string().optional(),
+      alerts: z.boolean(),
+      consent: z.boolean(),
+    })
+    .optional(),
   store: z
     .object({
       storeName: z.string(),

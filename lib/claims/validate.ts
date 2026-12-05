@@ -3,6 +3,8 @@ import { normalizeClaimCode } from "@/lib/codes";
 import { AppError, type ErrorCode } from "@/lib/errors";
 import { perkBadge } from "@/lib/perks/format";
 
+export const VALIDATE_FAILURES_PER_HOUR = 30;
+
 /**
  * Rule 5: a store validates a member's code. The code must belong to this store,
  * be ISSUED and not expired. Failures return a clear message and are logged.
@@ -23,6 +25,17 @@ export async function validateCode(
     });
     throw new AppError(reason);
   };
+
+  // Rate limit (security basics): 30 failed tries per store per hour stops guessing.
+  const failures = await db.auditLog.count({
+    where: {
+      action: "code.validate_failed",
+      target: `store:${input.storeId}`,
+      createdAt: { gt: new Date(now.getTime() - 60 * 60 * 1000) },
+    },
+  });
+  if (failures >= VALIDATE_FAILURES_PER_HOUR)
+    throw new AppError("RATE_LIMITED", "Too many wrong codes in the last hour. Try again later.");
 
   const claim = await db.claim.findUnique({
     where: { code },

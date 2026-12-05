@@ -11,17 +11,22 @@ export const metadata: Metadata = { title: "Perks" };
 
 export default async function PerksPage({ searchParams }: PageProps<"/perks">) {
   const c = [(await searchParams).c].flat()[0];
-  const [user, categories, perks] = await Promise.all([getCurrentUser(), categoriesWithPerks(), listVisiblePerks({ categoryId: c })]);
-  const weekAgo = Date.now() - 7 * 86_400_000;
+  const [user, categories, perks] = await Promise.all([
+    getCurrentUser(),
+    categoriesWithPerks(),
+    listVisiblePerks({ categoryId: c }),
+  ]);
   const fresh = newThisWeek(perks);
   const firstName = user?.name?.split(" ")[0];
   return (
     <AppFrame>
       <div className="flex flex-col gap-5 p-5">
         <div>
-          <p className="text-sm text-muted">{user?.member ? `${greeting()}, ${firstName}` : "Loop perks"}</p>
+          <p className="text-muted text-sm">
+            {user?.member ? `${greeting()}, ${firstName}` : "Loop perks"}
+          </p>
           <h1 className="text-2xl font-medium">What&apos;s on today</h1>
-          {fresh > 0 && <p className="mt-1 text-sm text-emerald">{fresh} new this week</p>}
+          {fresh > 0 && <p className="text-emerald mt-1 text-sm">{fresh} new this week</p>}
         </div>
         {categories.length > 1 && (
           <nav className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1" aria-label="Categories">
@@ -34,7 +39,9 @@ export default async function PerksPage({ searchParams }: PageProps<"/perks">) {
                   aria-current={active ? "page" : undefined}
                   className={cx(
                     "flex min-h-10 shrink-0 items-center rounded-full border px-4 text-sm no-underline",
-                    active ? "border-emerald bg-emerald text-white hover:text-white" : "border-mint-edge bg-white text-ink hover:text-emerald",
+                    active
+                      ? "border-emerald bg-emerald text-white hover:text-white"
+                      : "border-mint-edge text-ink hover:text-emerald bg-white",
                   )}
                 >
                   {cat.name}
@@ -46,17 +53,22 @@ export default async function PerksPage({ searchParams }: PageProps<"/perks">) {
         {perks.length ? (
           <div className="flex flex-col gap-3">
             {perks.map((p) => (
-              <PerkCard key={p.id} perk={p} isNew={p.createdAt.getTime() > weekAgo} />
+              <PerkCard key={p.id} perk={p} isNew={newThisWeek([p]) > 0} />
             ))}
           </div>
         ) : (
           <Empty>No perks here right now. Check back soon.</Empty>
         )}
         {!user?.member && (
-          <div className="rounded-2xl bg-emerald p-5 text-white">
+          <div className="bg-emerald rounded-2xl p-5 text-white">
             <p className="font-medium">Claim any of these for free</p>
-            <p className="mt-1 text-sm text-mint">Join with your WhatsApp number to get your codes.</p>
-            <Link href="/join?next=/perks" className="mt-3 inline-flex min-h-10 items-center rounded-xl bg-lime px-4 text-sm font-medium text-ink no-underline hover:text-ink">
+            <p className="text-mint mt-1 text-sm">
+              Join with your WhatsApp number to get your codes.
+            </p>
+            <Link
+              href="/join?next=/perks"
+              className="bg-lime text-ink hover:text-ink mt-3 inline-flex min-h-10 items-center rounded-xl px-4 text-sm font-medium no-underline"
+            >
               Get in the Loop
             </Link>
           </div>

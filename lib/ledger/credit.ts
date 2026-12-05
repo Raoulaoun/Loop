@@ -34,6 +34,7 @@ export async function requestTopup(
   payCents: number,
   method: PaymentMethod,
   now = new Date(),
+  reference?: string,
 ) {
   const packs = await getSetting(tx, "topupPacks");
   const pack = packs.find((p) => p.payCents === payCents);
@@ -42,13 +43,25 @@ export async function requestTopup(
   return tx.topupRequest.create({
     data: {
       storeId,
-      reference: await freshReference(tx, store.name),
+      reference: await keepOrFreshReference(tx, store.name, reference),
       packPayCents: pack.payCents,
       packCreditCents: pack.creditCents,
       method,
       createdAt: now,
     },
   });
+}
+
+/**
+ * The reference shown on the balance page before paying, if it still has this
+ * store's initials and is free; otherwise a new one.
+ */
+async function keepOrFreshReference(tx: Tx, storeName: string, wanted?: string) {
+  const prefix = newTopupReference(storeName).slice(0, 5);
+  if (wanted && wanted.startsWith(prefix) && /^ST-[A-Z]{2}\d{4}$/.test(wanted)) {
+    if (!(await tx.topupRequest.findUnique({ where: { reference: wanted } }))) return wanted;
+  }
+  return freshReference(tx, storeName);
 }
 
 /** A reference the store can quote before reporting (shown on the balance page). */

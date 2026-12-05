@@ -57,7 +57,11 @@ export const getCurrentUser = cache(async () => {
           member: true,
           partner: true,
           stores: {
-            include: { store: { select: { id: true, name: true, slug: true, status: true } } },
+            include: {
+              store: {
+                select: { id: true, name: true, slug: true, status: true, pauseReason: true },
+              },
+            },
           },
         },
       },

@@ -25,35 +25,53 @@ export default async function StoreSignupPage({ searchParams }: PageProps<"/stor
 
   return (
     <AuthShell wide>
-      <p className="text-sm font-medium text-emerald">Step 1 of 2</p>
+      <p className="text-emerald text-sm font-medium">Step 1 of 2</p>
       <h1 className="mt-1 text-2xl font-medium">Create your store account</h1>
-      <p className="mt-2 mb-6 text-[15px] text-muted">
+      <p className="text-muted mt-2 mb-6 text-[15px]">
         Free to list. You only pay for leads, from a prepaid balance.
       </p>
       {owned.length > 0 && (
         <Notice className="mb-5">
-          You already have {owned.map((s) => s.store.name).join(", ")}. <Link href="/store">Open your store panel</Link>, or
-          add another store below.
+          You already have {owned.map((s) => s.store.name).join(", ")}.{" "}
+          <Link href="/store">Open your store panel</Link>, or add another store below.
         </Notice>
       )}
       <ActionForm action={storeSignupAction} className="flex flex-col gap-4">
         <Field label="Store name" htmlFor="storeName">
-          <Input id="storeName" name="storeName" defaultValue={one(sp.storeName)} maxLength={60} required />
+          <Input
+            id="storeName"
+            name="storeName"
+            defaultValue={one(sp.storeName)}
+            maxLength={60}
+            required
+          />
           <FieldError name="storeName" />
         </Field>
         <Field label="Your name" htmlFor="ownerName">
-          <Input id="ownerName" name="ownerName" defaultValue={one(sp.ownerName) || user?.name || ""} maxLength={80} required />
+          <Input
+            id="ownerName"
+            name="ownerName"
+            defaultValue={one(sp.ownerName) || user?.name || ""}
+            maxLength={80}
+            required
+          />
           <FieldError name="ownerName" />
         </Field>
         {user ? (
-          <p className="text-sm text-muted">
-            WhatsApp: <span className="font-medium text-ink">{formatPhone(user.phone)}</span>
+          <p className="text-muted text-sm">
+            WhatsApp: <span className="text-ink font-medium">{formatPhone(user.phone)}</span>
           </p>
         ) : (
           <PhoneInput />
         )}
         <Field label="Email for invoices" htmlFor="email" optional>
-          <Input id="email" name="email" type="email" autoComplete="email" defaultValue={user?.email ?? ""} />
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            defaultValue={user?.email ?? ""}
+          />
           <FieldError name="email" />
         </Field>
         <Field label="Category" htmlFor="categoryId" hint="Sets your price per lead.">
@@ -76,15 +94,26 @@ export default async function StoreSignupPage({ searchParams }: PageProps<"/stor
         <Field label="Website or Instagram" htmlFor="link" optional>
           <Input id="link" name="link" placeholder="yourstore.com or @yourstore" maxLength={200} />
         </Field>
-        <Field label="Introduced by" htmlFor="introducerCode" optional hint="The partner code of the agency or person who told you about Loop.">
-          <Input id="introducerCode" name="introducerCode" defaultValue={one(sp.code)} autoCapitalize="characters" maxLength={20} />
+        <Field
+          label="Introduced by"
+          htmlFor="introducerCode"
+          optional
+          hint="The partner code of the agency or person who told you about Loop."
+        >
+          <Input
+            id="introducerCode"
+            name="introducerCode"
+            defaultValue={one(sp.code)}
+            autoCapitalize="characters"
+            maxLength={20}
+          />
         </Field>
         <Checkbox
           name="terms"
           label={
             <>
-              I agree to the <Link href="/terms#partners">partner terms</Link>, including contacting members one to one
-              and only about my own offers.
+              I agree to the <Link href="/terms#partners">partner terms</Link>, including contacting
+              members one to one and only about my own offers.
             </>
           }
         />
@@ -94,7 +123,7 @@ export default async function StoreSignupPage({ searchParams }: PageProps<"/stor
         </SubmitButton>
       </ActionForm>
       {!user && (
-        <p className="mt-6 text-center text-sm text-muted">
+        <p className="text-muted mt-6 text-center text-sm">
           Already on Loop? <Link href="/signin?next=/store/signup">Sign in first</Link>
         </p>
       )}

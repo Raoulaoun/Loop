@@ -16,7 +16,9 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
   return (
     <AuthShell>
       <h1 className="text-2xl font-medium">Sign in</h1>
-      <p className="mt-2 mb-6 text-[15px] text-muted">Members, stores and partners all sign in with their WhatsApp number.</p>
+      <p className="text-muted mt-2 mb-6 text-[15px]">
+        Members, stores and partners all sign in with their WhatsApp number.
+      </p>
       <ActionForm action={signInAction} className="flex flex-col gap-4">
         <PhoneInput autoFocus />
         {next && <input type="hidden" name="next" value={next} />}
@@ -24,8 +26,9 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
           Send me a code
         </SubmitButton>
       </ActionForm>
-      <p className="mt-6 text-center text-sm text-muted">
-        New to Loop? <Link href={next ? `/join?next=${encodeURIComponent(next)}` : "/join"}>Join free</Link>
+      <p className="text-muted mt-6 text-center text-sm">
+        New to Loop?{" "}
+        <Link href={next ? `/join?next=${encodeURIComponent(next)}` : "/join"}>Join free</Link>
       </p>
     </AuthShell>
   );
