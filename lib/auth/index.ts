@@ -1,2 +1,14 @@
-// Sessions, roles and guards. Built in milestone 2 (docs/loop-build-spec.md, "Users, roles and sign-in").
-export {};
+export { checkCode, requestCode } from "./verification";
+export { endSession, getCurrentUser, startSession, type CurrentUser } from "./session";
+export {
+  adminForAction,
+  areasFor,
+  homeFor,
+  requireAdmin,
+  requireMember,
+  requirePartner,
+  requireRole,
+  requireStore,
+  requireUser,
+  storeForAction,
+} from "./guards";

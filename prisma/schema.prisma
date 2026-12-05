@@ -220,6 +220,7 @@ model Member {
   referrerId  String? // member who invited them
   referrer    Member?          @relation("Referrals", fields: [referrerId], references: [id])
   referrals   Member[]         @relation("Referrals")
+  deviceId    String? // device cookie at sign-up; blocks self-referrals (rule 11)
   storeId     String? // Phase 2: store that invited them
   store       Store?           @relation("StoreInvites", fields: [storeId], references: [id])
   activatedAt DateTime? // first claim; counts for partners from here
@@ -272,6 +273,7 @@ model Store {
   registrationNo  String?
   invoiceEmail    String?
   introducerId    String? // Partner of type STORE_INTRODUCER
+  introducerCode  String? // code typed at store sign-up, kept even if it matched nobody
   introducer      Partner?     @relation("IntroducedStores", fields: [introducerId], references: [id])
   internalNotes   String?
   liveAt          DateTime?
@@ -346,6 +348,7 @@ model Perk {
   monthlyClaimCap Int?
   terms           String?
   status          PerkStatus @default(DRAFT)
+  pendingJson     Json? // edits to a LIVE perk, waiting for review
   createdAt       DateTime   @default(now())
 
   claims Claim[]

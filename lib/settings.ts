@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Tx } from "@/lib/tx";
 
 // Keys stored in the Setting table, their shapes and their launch defaults.
 // Admins edit these on /admin/settings (milestone 7). Money is in cents,
@@ -51,3 +52,31 @@ export const settingDefaults: { [K in SettingKey]: SettingValue<K> } = {
   creditExpiryMonths: 12,
   maxLivePerksPerStore: 3,
 };
+
+type Reader = Pick<Tx, "setting">;
+
+/** Read a setting, falling back to its default when missing or malformed. */
+export async function getSetting<K extends SettingKey>(
+  client: Reader,
+  key: K,
+): Promise<SettingValue<K>> {
+  const row = await client.setting.findUnique({ where: { key } });
+  if (!row) return settingDefaults[key];
+  const parsed = settingSchemas[key].safeParse(row.value);
+  return parsed.success ? (parsed.data as SettingValue<K>) : settingDefaults[key];
+}
+
+/** All settings at once, with defaults filled in. */
+export async function getAllSettings(
+  client: Reader,
+): Promise<{ [K in SettingKey]: SettingValue<K> }> {
+  const rows = await client.setting.findMany();
+  const out = { ...settingDefaults } as { [K in SettingKey]: SettingValue<K> };
+  for (const row of rows) {
+    const key = row.key as SettingKey;
+    if (!(key in settingSchemas)) continue;
+    const parsed = settingSchemas[key].safeParse(row.value);
+    if (parsed.success) (out as Record<string, unknown>)[key] = parsed.data;
+  }
+  return out;
+}
