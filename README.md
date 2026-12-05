@@ -7,7 +7,7 @@ Loop is a free discount membership for Lebanon. Stores pay per opted-in lead. Th
 - Seed data and how it departs from the canvas: [`docs/seed-data.md`](docs/seed-data.md)
 - Designs: the [Loop website canvas](https://claude.ai/artifact/NZxMh2m1mdhaANyXz1jFUp) and the [Loop logo](https://claude.ai/artifact/SDkd92UHSDBjVKdKtTdmSJ)
 
-**Status:** milestone 1 (Foundation) is done.
+**Status:** milestones 1–9 are built and tested (member site, store panel, admin, partners, scheduled jobs). Milestone 10 (launch hardening) is partly done: what's left needs the real WhatsApp account, Railway and real phones. See [Before launch](#before-launch).
 
 ## Run locally
 
@@ -29,6 +29,12 @@ If you don't have Postgres locally, one way to start it with Docker:
 docker run -d --name loop-db -e POSTGRES_USER=loop -e POSTGRES_PASSWORD=loop -e POSTGRES_DB=loop -p 5432:5432 postgres:16
 ```
 
+Tests need a second database whose name contains `test` (default `loop_test` on the same server, or set `TEST_DATABASE_URL`). They wipe and rebuild it on each run.
+
+### Signing in locally
+
+With `WHATSAPP_PROVIDER=dev`, nothing is sent: messages go to the server log and the sign-in page shows the code on screen. That only happens outside production; a deployed app never shows codes. Seed users have `+999` numbers (see `docs/seed-data.md`), for example the seed admin.
+
 ## Scripts
 
 | Command                                   | Does                                                                                           |
@@ -38,11 +44,15 @@ docker run -d --name loop-db -e POSTGRES_USER=loop -e POSTGRES_PASSWORD=loop -e 
 | `npm run lint`                            | ESLint                                                                                         |
 | `npm run format` / `npm run format:check` | Prettier, including Tailwind class order                                                       |
 | `npm run typecheck`                       | Generates Next route types, then runs `tsc`                                                    |
-| `npm test`                                | Vitest (tests arrive with the business rules, from milestone 4)                                |
+| `npm test`                                | Vitest: the business rules in `tests/rules/`, against `TEST_DATABASE_URL`                      |
 | `npm run db:migrate`                      | Create and apply a migration after changing `prisma/schema.prisma` (development only)          |
 | `npm run db:deploy`                       | Apply existing migrations (production; Railway runs it before each deploy)                     |
 | `npm run db:seed`                         | Wipe the database and load the sample data. Refuses to run if any user has a real phone number |
 | `npm run db:studio`                       | Browse the database in Prisma Studio                                                           |
+| `npm run admin:grant -- 76157762`         | Give a phone number the admin role (creates the user if needed)                                |
+| `npm run job -- <name>` or `-- due`       | Call one scheduled job, or every job due this hour (needs `APP_URL` and `JOBS_SECRET`)         |
+
+GitHub Actions (`.github/workflows/ci.yml`) runs format check, lint, typecheck, tests and a build on each push, with a Postgres service.
 
 ## Changing the database
 
@@ -61,65 +71,142 @@ The generated client lives in `lib/generated/prisma/` and is not committed. `npm
 2. **Add the database.** In the same project: New → Database → PostgreSQL. Keep the service name `Postgres`. Under Settings → Backups, turn on backups (this needs a paid plan).
 3. **Set variables on the web service.** Under Variables:
 
-   | Name                                                                    | Value now                               | Notes                                                |
-   | ----------------------------------------------------------------------- | --------------------------------------- | ---------------------------------------------------- |
-   | `DATABASE_URL`                                                          | `${{Postgres.DATABASE_URL}}`            | Reference variable; Railway fills in the private URL |
-   | `SESSION_SECRET`                                                        | 48+ random characters                   | `openssl rand -base64 48`. Used from milestone 2     |
-   | `JOBS_SECRET`                                                           | 48+ random characters                   | `openssl rand -base64 48`. Used from milestone 5     |
-   | `WHATSAPP_PROVIDER`                                                     | `dev`                                   | Switch to the real provider in milestone 10          |
-   | `APP_URL`                                                               | `https://<your-service>.up.railway.app` | Your custom domain later                             |
-   | `TZ`                                                                    | `Asia/Beirut`                           |                                                      |
-   | `WHATSAPP_API_URL`, `WHATSAPP_API_KEY`, `WHATSAPP_WEBHOOK_SECRET`       | leave empty                             | Needed in milestone 2 or 10                          |
-   | `STORAGE_BUCKET`, `STORAGE_KEY`, `STORAGE_SECRET`, `STORAGE_PUBLIC_URL` | leave empty                             | Needed in milestone 6                                |
+   | Name                         | Value                                   | Notes                                                      |
+   | ---------------------------- | --------------------------------------- | ---------------------------------------------------------- |
+   | `DATABASE_URL`               | `${{Postgres.DATABASE_URL}}`            | Reference variable; Railway fills in the private URL       |
+   | `SESSION_SECRET`             | 48+ random characters                   | `openssl rand -base64 48`                                  |
+   | `JOBS_SECRET`                | 48+ random characters                   | `openssl rand -base64 48`; the cron service uses it too    |
+   | `APP_URL`                    | `https://<your-service>.up.railway.app` | Your custom domain later. Used in links, QR codes and CSVs |
+   | `TZ`                         | `Asia/Beirut`                           |                                                            |
+   | `WHATSAPP_PROVIDER`          | `dev` until WhatsApp is set up          | Then `meta`; see [WhatsApp](#whatsapp)                     |
+   | `WHATSAPP_*`                 | see [WhatsApp](#whatsapp)               |                                                            |
+   | `STORAGE_DIR` or `STORAGE_*` | see [Store photos](#store-photos)       |                                                            |
 
    Don't set `PORT`: Railway provides it, and `next start` uses it.
 
 4. **Get a URL.** Under the web service's Settings → Networking, click Generate Domain.
-5. **Check the config.** Under Settings → Deploy, confirm that the Pre-deploy Command shows `npm run db:deploy`. If it's empty, type it in: the config file couldn't be checked against Railway's current docs from the build environment.
+5. **Check the config.** Under Settings → Deploy, confirm that the Pre-deploy Command shows `npm run db:deploy`. If it's empty, type it in.
+6. **Add the cron service.** See [Scheduled jobs](#scheduled-jobs).
+
+While `WHATSAPP_PROVIDER=dev` on a deployed app, nobody can sign in: no code is sent and none is shown. That's deliberate. Set up WhatsApp before inviting anyone.
 
 ### Each deploy
 
 Railway redeploys on every push to the connected branch. Each deploy builds with `npm run build`, runs `npm run db:deploy` (migrations) and starts with `npm start`. The deploy goes live only after `/api/health` returns 200, which means the app can reach the database.
 
+### Making yourself admin
+
+Point `DATABASE_URL` at the Railway database's public URL (Postgres → Variables → `DATABASE_PUBLIC_URL`) and run, from your own machine:
+
+```bash
+DATABASE_URL="<DATABASE_PUBLIC_URL>" npm run admin:grant -- 76157762
+```
+
+This gives +96176157762 the admin role (creating the user if needed). Then sign in at `/signin` with a WhatsApp code; `/admin` opens. Every admin write is logged in the `AuditLog` table.
+
 ### Seeding the Railway database
 
-Do this only on a database meant for testing. The seed wipes everything, and it refuses to run once any real user exists. Use the Postgres service's public URL (Postgres → Variables → `DATABASE_PUBLIC_URL`) from your own machine:
+Do this only on a database meant for testing. The seed wipes everything, and it refuses to run once any real user exists:
 
 ```bash
 DATABASE_URL="<DATABASE_PUBLIC_URL>" npm run db:seed
 ```
 
-### Making yourself admin
+### Scheduled jobs
 
-The seed's admin user is on a test number, so nothing is ever sent to it. Once sign-in exists (milestone 2), sign in with your real number, then grant the admin role in Railway's database query tab:
+The jobs in the spec's "Scheduled jobs" table are protected routes under `/api/jobs/<name>` that take `Authorization: Bearer $JOBS_SECRET`. Every job is safe to run twice.
 
-```sql
-UPDATE "User" SET roles = array_append(roles, 'ADMIN') WHERE phone = '+961XXXXXXXX' AND NOT ('ADMIN' = ANY(roles));
+Railway cron runs in UTC and Beirut moves between UTC+2 and UTC+3, so instead of one cron service per job there is **one** service that runs hourly and reads the Beirut clock to pick what's due (`scripts/call-job.mjs`):
+
+1. In the project: New → GitHub Repo → `raoulaoun/loop` again, and name the service `cron`.
+2. Settings → Config-as-code → set the path to `/railway.cron.json`. That sets the start command `node scripts/call-job.mjs due`, the schedule `5 * * * *` (minute 5 of every hour) and no restarts.
+3. Variables: `APP_URL` (the web service's public URL, or `http://${{web.RAILWAY_PRIVATE_DOMAIN}}:${{web.PORT}}`) and `JOBS_SECRET=${{web.JOBS_SECRET}}`. Replace `web` with the web service's name.
+
+| Job                | Runs (Beirut)          | Does                                                                      |
+| ------------------ | ---------------------- | ------------------------------------------------------------------------- |
+| finalise-charges   | Hourly                 | PENDING charges older than 7 days with no open dispute become FINAL       |
+| low-balance-alerts | Hourly                 | WhatsApp at 20% of the last top-up left and at zero, once each per top-up |
+| budget-reset       | Every hour on the 1st  | Lift BUDGET pauses where the store can pay again                          |
+| expire-claims      | Daily 02:05            | ISSUED claims past their expiry become EXPIRED                            |
+| end-perks          | Daily 02:05            | Perks past their end date become ENDED                                    |
+| cleanup            | Daily 03:05            | Delete old phone verifications and expired sessions                       |
+| partner-earnings   | 2nd of the month 03:05 | Work out last month's partner earnings (rule 12)                          |
+| credit-expiry      | 1st of the month 04:05 | Expire credit older than 12 months (rule 10)                              |
+
+Each run is logged in `AuditLog` (`job.<name>`). To run one by hand, for example after a missed hour:
+
+```bash
+APP_URL=https://<your-app> JOBS_SECRET=<secret> npm run job -- partner-earnings
 ```
 
-### Scheduled jobs (later)
+### WhatsApp
 
-The jobs in the spec's "Scheduled jobs" table run as Railway cron services that call `/api/jobs/*` with `JOBS_SECRET`. They are added in milestones 5, 9 and 10.
+Recommendation: the **WhatsApp Cloud API from Meta** directly. It's what `lib/whatsapp/meta.ts` speaks, needs no middleman, and charges only Meta's per-message rates (authentication templates are the cheap category). A BSP such as Twilio or 360dialog would also work but adds a monthly fee and a second dashboard; `lib/whatsapp/provider.ts` is the interface to implement if you switch.
+
+1. **Meta Business account.** At business.facebook.com, create or use a business portfolio and complete business verification (Lebanese commercial registration or similar; takes days).
+2. **App.** At developers.facebook.com: Create app → Business → add the WhatsApp product. Add a phone number that isn't already on WhatsApp (a new SIM or landline) and verify it.
+3. **Token.** Business settings → System users → add one with admin access, assign the app and the WhatsApp account, generate a permanent token with `whatsapp_business_messaging` and `whatsapp_business_management`.
+4. **Templates.** In WhatsApp Manager create each template in `lib/whatsapp/templates.ts`, language English (`en`), with the same name and its variables as `{{1}}`, `{{2}}`… in the order listed. `auth_code` must be an **Authentication** template with a copy-code button; the rest are **Utility**. Meta reviews each one.
+5. **Webhook** (delivery statuses, used for disputes on unreachable numbers). In the app: WhatsApp → Configuration → Callback URL `https://<your-app>/api/whatsapp/webhook`, Verify token = any random string, then subscribe to `messages`.
+6. **Railway variables:**
+
+   | Name                      | Value                                                |
+   | ------------------------- | ---------------------------------------------------- |
+   | `WHATSAPP_PROVIDER`       | `meta`                                               |
+   | `WHATSAPP_API_URL`        | `https://graph.facebook.com/v21.0/<PHONE_NUMBER_ID>` |
+   | `WHATSAPP_API_KEY`        | the permanent token                                  |
+   | `WHATSAPP_WEBHOOK_SECRET` | the app secret (App settings → Basic)                |
+   | `WHATSAPP_VERIFY_TOKEN`   | the same random string as in step 5                  |
+
+Numbers starting `+999` are never sent to, whatever the provider (`lib/whatsapp/test-numbers.ts`).
+
+### Store photos
+
+Photos are re-encoded to WebP (max 5 MB upload). Two options:
+
+- **Railway volume (simplest).** On the web service: New → Volume, mount path `/data`; set `STORAGE_DIR=/data/uploads`. The app serves them at `/api/media/...`. Back the volume up along with the database.
+- **Cloudflare R2 (scales better).** Create a bucket with a public `r2.dev` URL or a custom domain, and an API token with read/write on it. Set `STORAGE_BUCKET`, `STORAGE_KEY`, `STORAGE_SECRET`, `STORAGE_PUBLIC_URL` and `STORAGE_ENDPOINT=https://<ACCOUNT_ID>.r2.cloudflarestorage.com`.
+
+Without either, photos go to `.uploads/` in the container and are lost on each deploy.
+
+## Before launch
+
+Built but needing your accounts or a real phone to finish (milestone 10):
+
+- WhatsApp Cloud API set up and every template approved; sign in end to end with a real number.
+- Cron service added on Railway, and the first hourly run checked in its logs.
+- Postgres backups on; a volume backup if photos are on a volume.
+- Privacy policy and terms (`/privacy`, `/terms`) reviewed by a lawyer: the current text is a draft.
+- Error monitoring (for example Sentry) if you want alerts beyond Railway's logs.
+- Custom domain, then `APP_URL` updated.
 
 ## Project layout
 
 ```text
-app/                 Next.js routes; route groups (public), (member), (store), (partner), (admin) arrive per milestone
-  api/health/        GET /api/health: database check for Railway
-lib/
-  db.ts              Prisma client
-  settings.ts        Setting keys, shapes and defaults
-  auth/              sessions, roles, guards (milestone 2)
-  whatsapp/          provider interface and templates (milestone 2); test-number guard
-  ledger/            charge, refund, balance, finalise (milestone 5)
-  attribution/       codes, sources, partner earnings (milestones 3 and 9)
-  codes/             claim code generator (milestone 4)
-  generated/prisma/  generated Prisma client (not committed)
-prisma/
-  schema.prisma      database schema
-  migrations/        SQL migrations
-  seed.ts            sample data
-jobs/                cron entry points (later milestones)
+app/
+  page.tsx perks/ s/ public pages: home, perks, store pages, for-stores, earn, privacy, terms
+  signin/ join/      WhatsApp-code sign-in and member sign-up
+  me/                member card, codes, consents
+  store/             store sign-up and the store panel (setup, page, perks, validate, leads, balance)
+  partner/           partner dashboard
+  admin/             review, payments, flags, stores, members, partners, settings
+  actions/           server actions per area (thin: they call lib/)
+  api/               health, jobs, media, store lead CSV, member export, WhatsApp webhook
+  r/[code]           partner and invite links
+components/          shared UI (forms, shells, cards)
+lib/                 every business rule, one function each, in a transaction
+  auth/ whatsapp/    sessions, codes, providers and templates
+  ledger/            charges, refunds, balances, top-ups, store pauses
+  claims/ codes/     claiming and validating perks
+  attribution/       sign-up sources and referral codes
+  partners/          applications, terms, earnings, payouts
+  stores/ perks/     store setup, content, review edits, leads
+  review/ admin/     admin review queue and admin actions
+  members/           consents, privacy export and deletion
+  disputes/ jobs/    lead flags; scheduled jobs
+prisma/              schema, migrations, seed
+scripts/             admin:grant, call-job (cron)
+tests/rules/         one file per group of spec rules
 public/brand/        Loop logos and icon
 docs/                spec, plan, seed notes
 ```

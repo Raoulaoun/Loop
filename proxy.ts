@@ -12,18 +12,38 @@ export function proxy(request: NextRequest) {
   const secure = process.env.NODE_ENV === "production";
   const ref = url.searchParams.get("ref");
   if (ref && /^[A-Za-z0-9]{3,20}$/.test(ref)) {
-    res.cookies.set("loop_ref", ref.toUpperCase(), { maxAge: THIRTY_DAYS, httpOnly: true, sameSite: "lax", secure, path: "/" });
+    res.cookies.set("loop_ref", ref.toUpperCase(), {
+      maxAge: THIRTY_DAYS,
+      httpOnly: true,
+      sameSite: "lax",
+      secure,
+      path: "/",
+    });
   }
   const utm = url.searchParams.get("utm_source");
   if (utm && /^[\w.-]{1,40}$/.test(utm)) {
-    res.cookies.set("loop_utm", utm.toLowerCase(), { maxAge: THIRTY_DAYS, httpOnly: true, sameSite: "lax", secure, path: "/" });
+    res.cookies.set("loop_utm", utm.toLowerCase(), {
+      maxAge: THIRTY_DAYS,
+      httpOnly: true,
+      sameSite: "lax",
+      secure,
+      path: "/",
+    });
   }
   if (!request.cookies.get("loop_device")) {
-    res.cookies.set("loop_device", crypto.randomUUID(), { maxAge: THIRTY_DAYS * 24, httpOnly: true, sameSite: "lax", secure, path: "/" });
+    res.cookies.set("loop_device", crypto.randomUUID(), {
+      maxAge: THIRTY_DAYS * 24,
+      httpOnly: true,
+      sameSite: "lax",
+      secure,
+      path: "/",
+    });
   }
   return res;
 }
 
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|brand|icon.svg|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)"],
+  matcher: [
+    "/((?!api|_next/static|_next/image|brand|icon.svg|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)",
+  ],
 };

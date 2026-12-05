@@ -36,4 +36,4 @@ The canvas boards were drawn on their own, and several of their numbers contradi
 7. **Karim A.'s Lina's Closet lead from board D is not seeded.** Board N lists only Pulse Fitness for him. The Pulse Fitness flag (board J) is seeded.
 8. **Elie's flag is decided.** Board J shows it as open, while board M says "1 accepted, 1 open". The seed follows board M: Elie's flag is accepted and Rita's is open.
 9. **Figures that come from volume are not seeded:** for example 6,420 members, 42 leads this month and partner payouts. Partner earnings are computed by the milestone 9 job, not seeded.
-10. **Photos point to the Loop logo as a placeholder** until image storage exists (milestone 6).
+10. **Photos point to the Loop logo as a placeholder.** Real photos are uploaded from the store panel and stored as described in the README ("Store photos").

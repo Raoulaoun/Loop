@@ -6,7 +6,7 @@ Loop is a free discount membership for Lebanon. Members sign up with a verified 
 
 ## Stack
 
-Next.js 16 (App Router) + TypeScript, Tailwind CSS 4, Prisma 7 + PostgreSQL on Railway, Zod. Next.js 16 differs from older versions (Cache Components is on): read `node_modules/next/dist/docs/` before using an API you're unsure of (see `AGENTS.md`).
+Next.js 16 (App Router) + TypeScript, Tailwind CSS 4, Prisma 7 + PostgreSQL on Railway, Zod. Next.js 16 differs from older versions (Cache Components is off here; pages render per request): read `node_modules/next/dist/docs/` before using an API you're unsure of (see `AGENTS.md`).
 
 ## Brand
 
