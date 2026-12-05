@@ -53,6 +53,8 @@ export const ERROR_MESSAGES = {
   REVIEW_NOT_FOUND: "Review item not found.",
   REVIEW_DONE: "This item has already been decided.",
   MEMBER_NOT_FOUND: "Member not found.",
+  NOT_FOUND: "Not found.",
+  STORE_NOT_LIVE: "This store isn't live.",
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_MESSAGES;

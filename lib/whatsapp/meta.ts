@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { DeliveryStatus, WhatsAppProvider } from "./provider";
-import { TEMPLATES, type TemplateName } from "./templates";
+import { TEMPLATES } from "./templates";
 
 /**
  * WhatsApp Cloud API (Meta). Configure:

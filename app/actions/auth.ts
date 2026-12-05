@@ -9,9 +9,10 @@ import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { joinLoop } from "@/lib/members/join";
 import { attributionCookies, clearPending, getPending, safeNext, setPending, type Pending } from "@/lib/pending";
+import { applyPartner } from "@/lib/partners/manage";
 import { createStore } from "@/lib/stores/signup";
 
-const VERIFY_PATH: Record<Pending["purpose"], string> = { signin: "/signin/verify", join: "/join/verify", store: "/store/signup/verify" };
+const VERIFY_PATH: Record<Pending["purpose"], string> = { signin: "/signin/verify", join: "/join/verify", store: "/store/signup/verify", partner: "/earn/verify" };
 
 async function sendAndGo(p: Omit<Pending, "devCode">) {
   const { phone, devCode } = await requestCode(p.phone, await clientIp());
@@ -33,7 +34,7 @@ export async function joinAction(_: FormState, form: FormData): Promise<FormStat
     const d = parseForm(
       z.object({
         name: z.string().trim().min(1, "Add your name.").max(80),
-        phone: z.string().min(1, "Enter your WhatsApp number."),
+        phone: z.string().optional(),
         invite: z.string().trim().max(20).optional(),
         consent: z.literal("on", { message: "Tick the box to agree." }),
         alerts: z.string().optional(),
@@ -44,11 +45,18 @@ export async function joinAction(_: FormState, form: FormData): Promise<FormStat
     // Already a member on this device? Skip straight to the perks.
     const me = await getCurrentUser();
     if (me?.member) redirect(safeNext(d.next) ?? "/perks");
+    const join = { name: d.name, invite: d.invite || undefined, alerts: d.alerts === "on", consent: true };
+    // Signed in already (a store owner or partner joining as a member): the number is verified.
+    if (me) {
+      await joinLoop({ userId: me.id, ...join, typedCode: join.invite, ...(await attributionCookies()) });
+      redirect(safeNext(d.next) ?? "/perks");
+    }
+    if (!d.phone) throw new AppError("INVALID_INPUT", undefined, { fields: { phone: "Enter your WhatsApp number." } });
     await sendAndGo({
       phone: d.phone,
       purpose: "join",
       next: safeNext(d.next),
-      join: { name: d.name, invite: d.invite || undefined, alerts: d.alerts === "on", consent: true },
+      join,
     });
   });
 }
@@ -112,6 +120,9 @@ export async function verifyAction(_: FormState, form: FormData): Promise<FormSt
     } else if (pending.purpose === "store" && pending.store) {
       await createStore(user.id, pending.store);
       to = "/store/setup";
+    } else if (pending.purpose === "partner" && pending.partner) {
+      await applyPartner(user.id, pending.partner);
+      to = "/earn/applied";
     } else if (pending.purpose === "signin") {
       const fresh = await db.user.findUniqueOrThrow({ where: { id: user.id } });
       to = pending.next ?? homeFor(fresh);
@@ -121,7 +132,7 @@ export async function verifyAction(_: FormState, form: FormData): Promise<FormSt
   });
 }
 
-export async function resendAction(_: FormState): Promise<FormState> {
+export async function resendAction(): Promise<FormState> {
   return attempt(async () => {
     const pending = await getPending();
     if (!pending) redirect("/signin");
@@ -134,4 +145,29 @@ export async function resendAction(_: FormState): Promise<FormState> {
 export async function signOutAction() {
   await endSession();
   redirect("/");
+}
+
+/** /earn application. Signed in: apply now. Otherwise verify the number first. */
+export async function partnerApplyAction(_: FormState, form: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const d = parseForm(
+      z.object({
+        name: z.string().trim().min(1, "Add your name.").max(80),
+        phone: z.string().optional(),
+        type: z.enum(["CREATOR", "STORE_INTRODUCER"], { message: "Pick how you'd work with Loop." }),
+        displayName: z.string().trim().min(1, "Add the name people know you by.").max(80),
+        link: z.string().trim().max(200).optional(),
+        audience: z.string().trim().max(500).optional(),
+      }),
+      form,
+    );
+    const partner = { name: d.name, type: d.type, displayName: d.displayName, link: d.link || undefined, audience: d.audience || undefined };
+    const me = await getCurrentUser();
+    if (me) {
+      await applyPartner(me.id, partner);
+      redirect("/earn/applied");
+    }
+    if (!d.phone) throw new AppError("INVALID_INPUT", undefined, { fields: { phone: "Enter your WhatsApp number." } });
+    await sendAndGo({ phone: d.phone, purpose: "partner", partner });
+  });
 }

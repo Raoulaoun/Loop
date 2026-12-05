@@ -1,0 +1,103 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { storeSignupAction } from "@/app/actions/auth";
+import { AuthShell, PhoneInput } from "@/components/auth";
+import { ActionForm, FieldError, SubmitButton } from "@/components/forms";
+import { Checkbox, Field, Input, Notice, Pills, Select } from "@/components/ui";
+import { getCurrentUser } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { usd } from "@/lib/money";
+import { formatPhone } from "@/lib/phone";
+import { SELL_TYPES } from "@/lib/stores/signup";
+
+export const metadata: Metadata = { title: "Create your store account" };
+
+const one = (v: string | string[] | undefined) => [v].flat()[0] ?? "";
+
+/** Board A · Create store account. */
+export default async function StoreSignupPage({ searchParams }: PageProps<"/store/signup">) {
+  const sp = await searchParams;
+  const [user, categories] = await Promise.all([
+    getCurrentUser(),
+    db.category.findMany({ orderBy: { name: "asc" } }),
+  ]);
+  const owned = user?.stores.filter((s) => s.role === "STORE_OWNER") ?? [];
+
+  return (
+    <AuthShell wide>
+      <p className="text-sm font-medium text-emerald">Step 1 of 2</p>
+      <h1 className="mt-1 text-2xl font-medium">Create your store account</h1>
+      <p className="mt-2 mb-6 text-[15px] text-muted">
+        Free to list. You only pay for leads, from a prepaid balance.
+      </p>
+      {owned.length > 0 && (
+        <Notice className="mb-5">
+          You already have {owned.map((s) => s.store.name).join(", ")}. <Link href="/store">Open your store panel</Link>, or
+          add another store below.
+        </Notice>
+      )}
+      <ActionForm action={storeSignupAction} className="flex flex-col gap-4">
+        <Field label="Store name" htmlFor="storeName">
+          <Input id="storeName" name="storeName" defaultValue={one(sp.storeName)} maxLength={60} required />
+          <FieldError name="storeName" />
+        </Field>
+        <Field label="Your name" htmlFor="ownerName">
+          <Input id="ownerName" name="ownerName" defaultValue={one(sp.ownerName) || user?.name || ""} maxLength={80} required />
+          <FieldError name="ownerName" />
+        </Field>
+        {user ? (
+          <p className="text-sm text-muted">
+            WhatsApp: <span className="font-medium text-ink">{formatPhone(user.phone)}</span>
+          </p>
+        ) : (
+          <PhoneInput />
+        )}
+        <Field label="Email for invoices" htmlFor="email" optional>
+          <Input id="email" name="email" type="email" autoComplete="email" defaultValue={user?.email ?? ""} />
+          <FieldError name="email" />
+        </Field>
+        <Field label="Category" htmlFor="categoryId" hint="Sets your price per lead.">
+          <Select id="categoryId" name="categoryId" defaultValue={one(sp.categoryId)} required>
+            <option value="" disabled>
+              Pick one
+            </option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} · {usd(c.leadPriceCents)} per lead
+              </option>
+            ))}
+          </Select>
+          <FieldError name="categoryId" />
+        </Field>
+        <Field label="How do customers buy from you?">
+          <Pills name="sellType" options={SELL_TYPES} />
+          <FieldError name="sellType" />
+        </Field>
+        <Field label="Website or Instagram" htmlFor="link" optional>
+          <Input id="link" name="link" placeholder="yourstore.com or @yourstore" maxLength={200} />
+        </Field>
+        <Field label="Introduced by" htmlFor="introducerCode" optional hint="The partner code of the agency or person who told you about Loop.">
+          <Input id="introducerCode" name="introducerCode" defaultValue={one(sp.code)} autoCapitalize="characters" maxLength={20} />
+        </Field>
+        <Checkbox
+          name="terms"
+          label={
+            <>
+              I agree to the <Link href="/terms#partners">partner terms</Link>, including contacting members one to one
+              and only about my own offers.
+            </>
+          }
+        />
+        <FieldError name="terms" />
+        <SubmitButton full pendingText="Working…">
+          {user ? "Create store" : "Send me a code"}
+        </SubmitButton>
+      </ActionForm>
+      {!user && (
+        <p className="mt-6 text-center text-sm text-muted">
+          Already on Loop? <Link href="/signin?next=/store/signup">Sign in first</Link>
+        </p>
+      )}
+    </AuthShell>
+  );
+}

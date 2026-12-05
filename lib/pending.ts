@@ -11,7 +11,7 @@ const TTL_SECONDS = 15 * 60;
 
 export const pendingSchema = z.object({
   phone: z.string(),
-  purpose: z.enum(["signin", "join", "store"]),
+  purpose: z.enum(["signin", "join", "store", "partner"]),
   next: z.string().optional(),
   devCode: z.string().optional(),
   join: z.object({ name: z.string(), invite: z.string().optional(), alerts: z.boolean(), consent: z.boolean() }).optional(),
@@ -24,6 +24,15 @@ export const pendingSchema = z.object({
       link: z.string().optional(),
       sellType: z.enum(["ONLINE", "SOCIAL", "PHYSICAL"]),
       introducerCode: z.string().optional(),
+    })
+    .optional(),
+  partner: z
+    .object({
+      name: z.string(),
+      type: z.enum(["CREATOR", "STORE_INTRODUCER"]),
+      displayName: z.string(),
+      link: z.string().optional(),
+      audience: z.string().optional(),
     })
     .optional(),
 });

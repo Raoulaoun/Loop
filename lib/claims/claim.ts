@@ -7,6 +7,8 @@ import { addDays, formatDate } from "@/lib/time";
 import { lockStore, transaction } from "@/lib/tx";
 import { dispatch, queueMessage } from "@/lib/whatsapp";
 
+export const CLAIMS_PER_HOUR = 20;
+
 export const STORE_CONTACT_WORDING = {
   text: (store: string) => `Let ${store} contact me`,
   ver: "store-contact-v1",
@@ -38,6 +40,12 @@ export async function claimPerk(
     });
     if (existing)
       return { claim: existing, created: false as const, charge: null, messageIds: [] as string[] };
+
+    // Rate limit (security basics): at most 20 new claims per member per hour.
+    const recent = await tx.claim.count({
+      where: { memberId, createdAt: { gt: new Date(now.getTime() - 60 * 60 * 1000) } },
+    });
+    if (recent >= CLAIMS_PER_HOUR) throw new AppError("RATE_LIMITED", "Too many claims in a short time. Try again in an hour.");
 
     // 1 (cont.). The perk must be visible (rule 1), checked under the lock.
     if (!(await isPerkVisible(tx, perkId, now))) throw new AppError("PERK_NOT_AVAILABLE");

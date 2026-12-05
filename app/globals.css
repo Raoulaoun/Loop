@@ -34,18 +34,20 @@
   --font-sans: var(--font-rubik), ui-sans-serif, system-ui, sans-serif;
 }
 
-body {
-  background: #ffffff;
-  color: var(--color-ink);
-}
+@layer base {
+  body {
+    background: #ffffff;
+    color: var(--color-ink);
+  }
 
-a {
-  color: var(--color-emerald);
-}
-a:hover {
-  color: var(--color-ink);
-}
-:focus-visible {
-  outline: 2px solid var(--color-emerald);
-  outline-offset: 2px;
+  a {
+    color: var(--color-emerald);
+  }
+  a:hover {
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-emerald);
+    outline-offset: 2px;
+  }
 }

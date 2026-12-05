@@ -1,0 +1,32 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { signInAction } from "@/app/actions/auth";
+import { AuthShell, PhoneInput } from "@/components/auth";
+import { ActionForm, SubmitButton } from "@/components/forms";
+import { getCurrentUser, homeFor } from "@/lib/auth";
+import { safeNext } from "@/lib/pending";
+
+export const metadata: Metadata = { title: "Sign in" };
+
+export default async function SignInPage({ searchParams }: PageProps<"/signin">) {
+  const next = safeNext([(await searchParams).next].flat()[0]);
+  const user = await getCurrentUser();
+  if (user) redirect(next ?? homeFor(user));
+  return (
+    <AuthShell>
+      <h1 className="text-2xl font-medium">Sign in</h1>
+      <p className="mt-2 mb-6 text-[15px] text-muted">Members, stores and partners all sign in with their WhatsApp number.</p>
+      <ActionForm action={signInAction} className="flex flex-col gap-4">
+        <PhoneInput autoFocus />
+        {next && <input type="hidden" name="next" value={next} />}
+        <SubmitButton full pendingText="Sending code…">
+          Send me a code
+        </SubmitButton>
+      </ActionForm>
+      <p className="mt-6 text-center text-sm text-muted">
+        New to Loop? <Link href={next ? `/join?next=${encodeURIComponent(next)}` : "/join"}>Join free</Link>
+      </p>
+    </AuthShell>
+  );
+}

@@ -8,6 +8,11 @@ export function perkBadge(perk: Pick<Perk, "type" | "value">): string {
   return perk.value;
 }
 
+/** Badge for cards: free items say "Free" (their name is already the title). */
+export function shortBadge(perk: Pick<Perk, "type" | "value">): string {
+  return perk.type === "FREE_ITEM" ? "Free" : perkBadge(perk);
+}
+
 /** The display line: the store's title, or the badge plus minimum spend. */
 export function perkTitle(perk: Pick<Perk, "type" | "value" | "title" | "minSpendCents">): string {
   if (perk.title) return perk.title;
