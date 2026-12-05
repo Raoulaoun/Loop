@@ -1,7 +1,17 @@
 import type { Metadata } from "next";
 import { flagAction } from "@/app/actions/store";
 import { ActionForm, FieldError, SubmitButton } from "@/components/forms";
-import { ButtonLink, Card, Chip, Empty, Input, PageTitle, Select, Table } from "@/components/ui";
+import {
+  DoneNotice,
+  ButtonLink,
+  Card,
+  Chip,
+  Empty,
+  Input,
+  PageTitle,
+  Select,
+  Table,
+} from "@/components/ui";
 import { requireStore } from "@/lib/auth";
 import { DISPUTE_REASONS } from "@/lib/disputes";
 import { usd } from "@/lib/money";
@@ -15,7 +25,8 @@ import { formatDay } from "@/lib/time";
 export const metadata: Metadata = { title: "Leads" };
 
 /** Board D · Leads. Name and WhatsApp number of opted-in members only. */
-export default async function LeadsPage() {
+export default async function LeadsPage({ searchParams }: PageProps<"/store/leads">) {
+  const sp = await searchParams;
   const { store } = await requireStore({ next: "/store/leads" });
   const now = new Date();
   const [leads, pendingDays] = await Promise.all([
@@ -37,6 +48,7 @@ export default async function LeadsPage() {
           ) : undefined
         }
       />
+      <DoneNotice value={sp.done} />
       <Card className="bg-mint">
         <h2 className="font-medium">Contact rules</h2>
         <ul className="text-ink-2 mt-2 ml-5 list-disc text-sm leading-relaxed">

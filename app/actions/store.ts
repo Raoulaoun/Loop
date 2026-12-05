@@ -260,12 +260,10 @@ export async function flagAction(_: FormState, form: FormData): Promise<FormStat
       note: d.note,
     });
     revalidatePath("/store/leads");
-    return {
-      status: "ok",
-      message: res.autoAccepted
-        ? "Flag accepted: the number doesn't work on WhatsApp, so the credit is back."
-        : "Flag sent. Loop will review it.",
-    };
+    const message = res.autoAccepted
+      ? "Flag accepted: the number doesn't work on WhatsApp, so the credit is back."
+      : "Flag sent. Loop will review it.";
+    redirect(`/store/leads?done=${encodeURIComponent(message)}`);
   });
 }
 

@@ -51,6 +51,7 @@ describe("scheduled jobs (safe to run twice)", () => {
     expect(await runJob("low-balance-alerts")).toEqual({ sent: 0 });
     const m = await db.message.findFirstOrThrow({ where: { template: "store_low_balance" } });
     expect(m.payload).toMatchObject({ vars: { amount: "9.00" }, meta: { level: "low" } });
+    expect(m.payload).toMatchObject({ meta: { topupId: t.id } });
   });
 
   it("cleanup removes old used verifications and expired sessions only", async () => {
