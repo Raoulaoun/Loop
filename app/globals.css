@@ -14,6 +14,22 @@
   --color-mint-edge: #b9ddd1; /* input and chip borders */
   --color-ink: #10231f;
   --color-lime: #c6f05a;
+  --color-lime-edge: #97c459;
+  --color-muted: #3b5a53; /* secondary text */
+  --color-panel: #f6fbf9; /* panel page background, info boxes */
+  --color-ink-2: #1d3a33; /* active item on dark nav */
+  --color-mint-soft: #9fe1cb; /* light text on ink */
+  /* status chips, from the canvas */
+  --color-chip-green-bg: #e3f5ef;
+  --color-chip-green: #085041;
+  --color-chip-amber-bg: #faeeda;
+  --color-chip-amber: #633806;
+  --color-chip-grey-bg: #f1efe8;
+  --color-chip-grey: #444441;
+  --color-chip-blue-bg: #e6f1fb;
+  --color-chip-blue: #0c447c;
+  --color-chip-red-bg: #fcebeb;
+  --color-chip-red: #791f1f;
 
   --font-sans: var(--font-rubik), ui-sans-serif, system-ui, sans-serif;
 }
@@ -21,4 +37,15 @@
 body {
   background: #ffffff;
   color: var(--color-ink);
+}
+
+a {
+  color: var(--color-emerald);
+}
+a:hover {
+  color: var(--color-ink);
+}
+:focus-visible {
+  outline: 2px solid var(--color-emerald);
+  outline-offset: 2px;
 }

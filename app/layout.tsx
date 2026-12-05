@@ -2,6 +2,9 @@ import type { Metadata, Viewport } from "next";
 import { Rubik } from "next/font/google";
 import "./globals.css";
 
+// Every page renders per request (Cache Components is off; see next.config.ts).
+export const dynamic = "force-dynamic";
+
 const rubik = Rubik({
   variable: "--font-rubik",
   subsets: ["latin", "arabic"],
