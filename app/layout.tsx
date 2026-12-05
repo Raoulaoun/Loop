@@ -1,0 +1,26 @@
+import type { Metadata, Viewport } from "next";
+import { Rubik } from "next/font/google";
+import "./globals.css";
+
+const rubik = Rubik({
+  variable: "--font-rubik",
+  subsets: ["latin", "arabic"],
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: { default: "Loop", template: "%s · Loop" },
+  description: "Free perks at stores across Lebanon. Get in the Loop.",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0F6B5C",
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html lang="en" className={`${rubik.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col font-sans">{children}</body>
+    </html>
+  );
+}

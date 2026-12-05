@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+/*
+ * Loop brand tokens (docs/loop-build-spec.md, business plan "Brand").
+ * Emerald ~60% (backgrounds, buttons, logo) · Mint ~25% (soft backgrounds, cards, tags)
+ * Ink ~10% (text, dark surfaces) · Lime ~5% (money and key actions only).
+ * Lime is never used as text on white or other light backgrounds.
+ */
+@theme {
+  --color-emerald: #0f6b5c;
+  --color-emerald-deep: #085041; /* text on mint chips, from the canvas */
+  --color-mint: #e3f5ef;
+  --color-mint-line: #dcefe8; /* table and card dividers */
+  --color-mint-edge: #b9ddd1; /* input and chip borders */
+  --color-ink: #10231f;
+  --color-lime: #c6f05a;
+
+  --font-sans: var(--font-rubik), ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background: #ffffff;
+  color: var(--color-ink);
+}

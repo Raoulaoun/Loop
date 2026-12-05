@@ -1,0 +1,540 @@
+// Loop database schema. Source of truth: docs/loop-build-spec.md ("Database schema").
+// Money is always integer cents (USD). Balances and earnings are computed from
+// LedgerEntry rows, never stored as a single editable number.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum Role {
+  MEMBER
+  STORE_OWNER
+  STORE_STAFF
+  PARTNER
+  ADMIN
+}
+
+enum MemberSourceType {
+  PARTNER
+  MEMBER_REFERRAL
+  STORE_INVITE
+  CONTENT
+  NONE
+}
+
+enum StoreStatus {
+  SETTING_UP
+  IN_REVIEW
+  LIVE
+  PAUSED
+  SUSPENDED
+}
+
+// Business rule 6. Set only while status = PAUSED.
+enum PauseReason {
+  BALANCE
+  BUDGET
+  ADMIN
+}
+
+enum SellType {
+  ONLINE
+  SOCIAL
+  PHYSICAL
+}
+
+enum ReviewStatus {
+  DRAFT
+  WAITING
+  APPROVED
+  CHANGES_ASKED
+  REJECTED
+}
+
+enum ReviewKind {
+  STORE
+  PERK
+  PROFILE
+  PHOTO
+}
+
+enum PerkType {
+  PERCENT_OFF
+  AMOUNT_OFF
+  FREE_ITEM
+}
+
+enum PerkStatus {
+  DRAFT
+  IN_REVIEW
+  LIVE
+  PAUSED
+  ENDED
+}
+
+enum ValidWhere {
+  ONLINE
+  IN_STORE
+  BOTH
+}
+
+enum PhotoKind {
+  LOGO
+  COVER
+  GALLERY
+}
+
+enum ClaimStatus {
+  ISSUED
+  USED
+  EXPIRED
+  CANCELLED
+}
+
+enum LedgerType {
+  TOPUP
+  BONUS
+  FOUNDING
+  LEAD_CHARGE
+  REFUND
+  ADJUSTMENT
+}
+
+enum LedgerStatus {
+  PENDING
+  FINAL
+  VOID
+}
+
+enum DisputeReason {
+  WRONG_NUMBER
+  NO_REPLY
+  DUPLICATE
+  OTHER
+}
+
+enum DisputeStatus {
+  OPEN
+  ACCEPTED
+  REJECTED
+}
+
+enum PartnerType {
+  CREATOR
+  STORE_INTRODUCER
+}
+
+enum PartnerStatus {
+  APPLIED
+  APPROVED
+  DECLINED
+  PAUSED
+}
+
+enum TopupStatus {
+  REPORTED
+  CONFIRMED
+  NOT_RECEIVED
+}
+
+enum ConsentScope {
+  LOOP_GENERAL
+  WHATSAPP_ALERTS
+  STORE_CONTACT
+}
+
+enum MessageStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  READ
+  FAILED
+}
+
+// ─── Users and sign-in ────────────────────────────────────────────────────────
+
+model User {
+  id         String    @id @default(cuid())
+  phone      String    @unique // E.164
+  name       String?
+  email      String?
+  roles      Role[]
+  verifiedAt DateTime?
+  blockedAt  DateTime?
+  deletedAt  DateTime? // soft delete, then anonymise
+  createdAt  DateTime  @default(now())
+
+  member   Member?
+  stores   StoreUser[]
+  partner  Partner?
+  sessions Session[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PhoneVerification {
+  id        String    @id @default(cuid())
+  phone     String
+  ip        String? // for the 10-per-IP-per-hour rate limit
+  codeHash  String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([phone, createdAt])
+  @@index([ip, createdAt])
+}
+
+// ─── Members and consent ──────────────────────────────────────────────────────
+
+model Member {
+  id          String           @id @default(cuid())
+  userId      String           @unique
+  user        User             @relation(fields: [userId], references: [id])
+  memberNo    String           @unique // shown on the card, e.g. "1042 8813"
+  inviteCode  String           @unique // their own code, e.g. MAYA24
+  area        String?
+  ageBand     String?
+  interests   String[]
+  sourceType  MemberSourceType @default(NONE)
+  sourceCode  String? // code typed or from the link, frozen at sign-up
+  partnerId   String? // set when sourceType = PARTNER
+  partner     Partner?         @relation(fields: [partnerId], references: [id])
+  referrerId  String? // member who invited them
+  referrer    Member?          @relation("Referrals", fields: [referrerId], references: [id])
+  referrals   Member[]         @relation("Referrals")
+  storeId     String? // Phase 2: store that invited them
+  store       Store?           @relation("StoreInvites", fields: [storeId], references: [id])
+  activatedAt DateTime? // first claim; counts for partners from here
+  joinedAt    DateTime         @default(now())
+
+  claims   Claim[]
+  consents Consent[]
+  leads    Lead[]
+
+  @@index([partnerId])
+  @@index([referrerId])
+}
+
+model Consent {
+  id          String       @id @default(cuid())
+  memberId    String
+  member      Member       @relation(fields: [memberId], references: [id])
+  scope       ConsentScope
+  storeId     String? // set when scope = STORE_CONTACT
+  store       Store?       @relation(fields: [storeId], references: [id])
+  wording     String // exact text shown
+  wordingVer  String
+  givenAt     DateTime     @default(now())
+  withdrawnAt DateTime?
+
+  @@index([memberId, scope, storeId])
+}
+
+// ─── Stores ───────────────────────────────────────────────────────────────────
+
+model Category {
+  id             String  @id @default(cuid())
+  name           String  @unique
+  leadPriceCents Int
+  stores         Store[]
+}
+
+model Store {
+  id              String       @id @default(cuid())
+  slug            String       @unique
+  name            String
+  categoryId      String
+  category        Category     @relation(fields: [categoryId], references: [id])
+  sellType        SellType
+  status          StoreStatus  @default(SETTING_UP)
+  pauseReason     PauseReason? // rule 6; set only while PAUSED
+  leadPriceCents  Int // copied from category, editable by admin
+  monthlyCapCents Int?
+  alertsOn        Boolean      @default(true)
+  registrationNo  String?
+  invoiceEmail    String?
+  introducerId    String? // Partner of type STORE_INTRODUCER
+  introducer      Partner?     @relation("IntroducedStores", fields: [introducerId], references: [id])
+  internalNotes   String?
+  liveAt          DateTime?
+  createdAt       DateTime     @default(now())
+
+  users          StoreUser[]
+  profile        StoreProfile?
+  photos         StorePhoto[]
+  perks          Perk[]
+  claims         Claim[]
+  leads          Lead[]
+  ledger         LedgerEntry[]
+  topups         TopupRequest[]
+  consents       Consent[]
+  invitedMembers Member[]       @relation("StoreInvites")
+
+  @@index([status])
+  @@index([introducerId])
+}
+
+model StoreUser {
+  storeId String
+  userId  String
+  role    Role // STORE_OWNER or STORE_STAFF
+  store   Store  @relation(fields: [storeId], references: [id])
+  user    User   @relation(fields: [userId], references: [id])
+
+  @@id([storeId, userId])
+  @@index([userId])
+}
+
+model StoreProfile {
+  storeId      String       @id
+  store        Store        @relation(fields: [storeId], references: [id])
+  about        String? // max 240 chars
+  area         String?
+  website      String?
+  instagram    String?
+  tiktok       String?
+  whatsapp     String?
+  address      String?
+  hours        String?
+  pendingJson  Json? // submitted changes waiting for review
+  reviewStatus ReviewStatus @default(DRAFT)
+}
+
+model StorePhoto {
+  id           String       @id @default(cuid())
+  storeId      String
+  store        Store        @relation(fields: [storeId], references: [id])
+  kind         PhotoKind
+  url          String
+  position     Int          @default(0)
+  reviewStatus ReviewStatus @default(WAITING)
+
+  @@index([storeId])
+}
+
+// ─── Perks, claims and leads ──────────────────────────────────────────────────
+
+model Perk {
+  id              String     @id @default(cuid())
+  storeId         String
+  store           Store      @relation(fields: [storeId], references: [id])
+  type            PerkType
+  value           String // "15", "10", "Free coffee"
+  title           String? // display line, e.g. "15% off first order"
+  minSpendCents   Int?
+  validWhere      ValidWhere
+  codeValidDays   Int        @default(30)
+  endsAt          DateTime?
+  monthlyClaimCap Int?
+  terms           String?
+  status          PerkStatus @default(DRAFT)
+  createdAt       DateTime   @default(now())
+
+  claims Claim[]
+
+  @@index([storeId, status])
+}
+
+model Claim {
+  id              String      @id @default(cuid())
+  code            String      @unique // LOOP-7K2M
+  memberId        String
+  member          Member      @relation(fields: [memberId], references: [id])
+  perkId          String
+  perk            Perk        @relation(fields: [perkId], references: [id])
+  storeId         String
+  store           Store       @relation(fields: [storeId], references: [id])
+  optedIn         Boolean     @default(false)
+  status          ClaimStatus @default(ISSUED)
+  expiresAt       DateTime
+  usedAt          DateTime?
+  orderTotalCents Int?
+  validatedById   String?
+  createdAt       DateTime    @default(now())
+
+  lead Lead?
+
+  @@unique([memberId, perkId]) // one claim per member per perk
+  @@index([storeId, createdAt])
+  @@index([status, expiresAt])
+}
+
+model Lead {
+  id         String   @id @default(cuid())
+  claimId    String   @unique
+  claim      Claim    @relation(fields: [claimId], references: [id])
+  storeId    String
+  store      Store    @relation(fields: [storeId], references: [id])
+  memberId   String
+  member     Member   @relation(fields: [memberId], references: [id])
+  priceCents Int
+  createdAt  DateTime @default(now())
+
+  dispute Dispute?
+  ledger  LedgerEntry[]
+
+  @@unique([storeId, memberId]) // a store pays once per member
+  @@index([storeId, createdAt])
+}
+
+// ─── Money ────────────────────────────────────────────────────────────────────
+
+model LedgerEntry {
+  id          String        @id @default(cuid())
+  storeId     String
+  store       Store         @relation(fields: [storeId], references: [id])
+  type        LedgerType
+  amountCents Int // + adds credit, - spends it
+  cashCents   Int           @default(0) // real money in this line (0 for bonus/founding)
+  bonusCents  Int           @default(0) // part of a charge (or refund) paid from bonus credit
+  status      LedgerStatus  @default(FINAL)
+  leadId      String?
+  lead        Lead?         @relation(fields: [leadId], references: [id])
+  topupId     String?
+  topup       TopupRequest? @relation(fields: [topupId], references: [id])
+  note        String?
+  finalAt     DateTime?
+  createdById String?
+  createdAt   DateTime      @default(now())
+
+  // One charge and at most one refund per lead; one TOPUP and one BONUS per top-up.
+  // Makes charging, refunding and confirming safe to retry.
+  @@unique([leadId, type])
+  @@unique([topupId, type])
+  @@index([storeId, createdAt])
+  @@index([status, createdAt])
+}
+
+model TopupRequest {
+  id              String      @id @default(cuid())
+  storeId         String
+  store           Store       @relation(fields: [storeId], references: [id])
+  reference       String      @unique // ST-LC4821
+  packPayCents    Int
+  packCreditCents Int
+  method          String // WHISH | OMT | BANK | CASH
+  status          TopupStatus @default(REPORTED)
+  confirmedById   String?
+  createdAt       DateTime    @default(now())
+  confirmedAt     DateTime?
+
+  ledger LedgerEntry[]
+
+  @@index([status, createdAt])
+  @@index([storeId])
+}
+
+model Dispute {
+  id          String        @id @default(cuid())
+  leadId      String        @unique
+  lead        Lead          @relation(fields: [leadId], references: [id])
+  reason      DisputeReason
+  note        String?
+  status      DisputeStatus @default(OPEN)
+  decidedById String?
+  decidedAt   DateTime?
+  createdAt   DateTime      @default(now())
+
+  @@index([status])
+}
+
+// ─── Partners ─────────────────────────────────────────────────────────────────
+
+model Partner {
+  id          String        @id @default(cuid())
+  userId      String?       @unique
+  user        User?         @relation(fields: [userId], references: [id])
+  type        PartnerType
+  displayName String
+  code        String?       @unique // BEIRUTDEALS; set when the application is approved
+  link        String?
+  audience    String?
+  shareBps    Int           @default(2500) // 25.00%
+  months      Int           @default(12)
+  status      PartnerStatus @default(APPLIED)
+  payoutInfo  String?
+  createdAt   DateTime      @default(now())
+
+  earnings         PartnerEarning[]
+  members          Member[]
+  introducedStores Store[]          @relation("IntroducedStores")
+}
+
+model PartnerEarning {
+  id           String    @id @default(cuid())
+  partnerId    String
+  partner      Partner   @relation(fields: [partnerId], references: [id])
+  month        String // "2026-12"
+  revenueCents Int
+  shareCents   Int
+  holdUntil    DateTime
+  paidAt       DateTime?
+  paidById     String?
+
+  @@unique([partnerId, month])
+}
+
+// ─── Messaging, review, audit, settings ───────────────────────────────────────
+
+model Message {
+  id         String        @id @default(cuid())
+  toPhone    String
+  sender     String // LOOP | STORE:<id>
+  template   String
+  payload    Json
+  status     MessageStatus @default(QUEUED)
+  providerId String?       @unique
+  createdAt  DateTime      @default(now())
+
+  @@index([toPhone, createdAt])
+}
+
+model ReviewItem {
+  id          String       @id @default(cuid())
+  kind        ReviewKind
+  refId       String
+  status      ReviewStatus @default(WAITING)
+  note        String?
+  decidedById String?
+  decidedAt   DateTime?
+  createdAt   DateTime     @default(now())
+
+  @@index([status, createdAt])
+  @@index([kind, refId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  target    String
+  data      Json?
+  createdAt DateTime @default(now())
+
+  @@index([target])
+  @@index([createdAt])
+}
+
+// Packs, founding credit, payout minimum, caps. Keys documented in lib/settings.ts.
+model Setting {
+  key   String @id
+  value Json
+}

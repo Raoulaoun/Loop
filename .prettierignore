@@ -1,0 +1,7 @@
+.next
+node_modules
+lib/generated
+prisma/migrations
+package-lock.json
+docs/loop-build-spec.md
+docs/loop-plan.md
