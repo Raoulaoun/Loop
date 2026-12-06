@@ -16,8 +16,12 @@ import { formatDate } from "@/lib/time";
 
 export async function generateMetadata({ params }: PageProps<"/s/[storeSlug]">): Promise<Metadata> {
   const { storeSlug } = await params;
-  const s = await db.store.findUnique({ where: { slug: storeSlug }, select: { name: true } });
-  return { title: s?.name ?? "Store" };
+  const [s, user] = await Promise.all([
+    db.store.findUnique({ where: { slug: storeSlug }, select: { name: true, demo: true } }),
+    getCurrentUser(),
+  ]);
+  // Demo stores stay unnamed for everyone but demo accounts (lib/demo.ts).
+  return { title: s && s.demo === (user?.demo ?? false) ? s.name : "Store" };
 }
 
 function igUrl(handle: string) {
