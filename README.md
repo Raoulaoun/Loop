@@ -65,6 +65,16 @@ The generated client lives in `lib/generated/prisma/` and is not committed. `npm
 
 ## Deploy on Railway
 
+### Current deployment
+
+Railway project `accurate-comfort` (region Amsterdam), environment `production`, deploying branch `claude/sweet-hypatia-wn4l0c`:
+
+- `Loop`: the web app at <https://loop-production-bc51c502.up.railway.app>, with a volume at `/data` for store photos (`STORAGE_DIR=/data/uploads`). Build, start, pre-deploy (`npm run db:deploy`) and health check are set on the service itself.
+- `Postgres`: the database.
+- `cron`: runs `node scripts/call-job.mjs due` at minute 5 of every hour.
+
+The steps below are how it was set up, for a fresh project.
+
 ### One-time setup
 
 1. **Create a project.** In Railway: New Project → Deploy from GitHub repo → `raoulaoun/loop`. This creates the web service. Railway reads `railway.json` from the repo, which sets the build command, runs migrations before each deploy, sets the start command and the health check on `/api/health`.
