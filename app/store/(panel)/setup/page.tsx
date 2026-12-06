@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { businessAction, submitStoreAction } from "@/app/actions/store";
-import { ActionForm, FieldError, SubmitButton } from "@/components/forms";
+import { ActionForm, SubmitButton } from "@/components/forms";
 import { Card, Field, Input, Notice, PageTitle, Progress } from "@/components/ui";
 import { requireStore } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { setupSteps } from "@/lib/stores/setup";
+import { ReceiptsChoice } from "@/components/receipts";
 
 export const metadata: Metadata = { title: "Get your store live" };
 
@@ -77,15 +78,11 @@ export default async function SetupPage() {
       <Card id="business" className="flex scroll-mt-6 flex-col gap-4">
         <h2 className="text-lg font-medium">Business details</h2>
         <ActionForm action={businessAction} className="grid gap-4 sm:grid-cols-2">
-          <Field label="Email for receipts" htmlFor="invoiceEmail">
-            <Input
-              id="invoiceEmail"
-              name="invoiceEmail"
-              type="email"
-              defaultValue={store.invoiceEmail ?? ""}
-            />
-            <FieldError name="invoiceEmail" />
-          </Field>
+          <ReceiptsChoice
+            emailName="invoiceEmail"
+            email={store.invoiceEmail}
+            value={store.receiptsBy}
+          />
           <Field label="Commercial registration number" htmlFor="registrationNo" optional>
             <Input
               id="registrationNo"

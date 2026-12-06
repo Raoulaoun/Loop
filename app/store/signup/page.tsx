@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { storeSignupAction } from "@/app/actions/auth";
 import { AuthShell, PhoneInput, SignedInAs, StepLabel } from "@/components/auth";
+import { ReceiptsChoice } from "@/components/receipts";
 import { ActionForm, FieldError, SubmitButton } from "@/components/forms";
 import { Checkbox, Field, Input, Notice, Pills, Select } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
@@ -85,16 +86,7 @@ export default async function StoreSignupPage({ searchParams }: PageProps<"/stor
           <FieldError name="ownerName" />
         </Field>
         {!user && <PhoneInput defaultValue={one(sp.phone)} />}
-        <Field label="Email for invoices" htmlFor="email" optional>
-          <Input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            defaultValue={owned.length ? (user?.email ?? "") : ""}
-          />
-          <FieldError name="email" />
-        </Field>
+        <ReceiptsChoice emailName="email" email={owned.length ? (user?.email ?? "") : ""} />
         <Field label="Category" htmlFor="categoryId" hint="Sets your price per lead.">
           <Select id="categoryId" name="categoryId" defaultValue={one(sp.categoryId)} required>
             <option value="" disabled>

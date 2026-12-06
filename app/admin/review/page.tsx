@@ -126,7 +126,9 @@ async function ReviewCard({ item, foundingLeads }: { item: ReviewItem; foundingL
           <DefinitionRow label="Owner">
             {owner?.name} · {owner ? formatPhone(owner.phone) : ""}
           </DefinitionRow>
-          <DefinitionRow label="Receipts to">{s.invoiceEmail ?? "–"}</DefinitionRow>
+          <DefinitionRow label="Receipts to">
+            {s.receiptsBy === "EMAIL" ? s.invoiceEmail : "WhatsApp"}
+          </DefinitionRow>
           <DefinitionRow label="Introduced by">
             {s.introducer
               ? `${s.introducer.displayName} (${s.introducer.code})`

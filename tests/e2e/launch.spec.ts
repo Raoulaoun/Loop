@@ -85,6 +85,7 @@ test("launch run-through", async ({ browser }) => {
   await store.waitForURL("**/store/perks?saved=**");
 
   await store.goto("/store/setup");
+  await store.click("label:has(input[value=EMAIL])");
   await store.fill("#invoiceEmail", "rana@example.com");
   await store.click('button:has-text("Save details")');
   await expect(store.getByText("Saved.")).toBeVisible();

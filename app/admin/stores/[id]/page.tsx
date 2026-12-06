@@ -199,7 +199,9 @@ export default async function AdminStorePage({ params }: PageProps<"/admin/store
               {u.user.name} · {u.user.deletedAt ? "deleted" : formatPhone(u.user.phone)}
             </DefinitionRow>
           ))}
-          <DefinitionRow label="Receipts to">{store.invoiceEmail ?? "–"}</DefinitionRow>
+          <DefinitionRow label="Receipts to">
+            {store.receiptsBy === "EMAIL" ? store.invoiceEmail : "WhatsApp"}
+          </DefinitionRow>
           <DefinitionRow label="Registration no.">{store.registrationNo ?? "–"}</DefinitionRow>
           <DefinitionRow label="Introducer">
             {store.introducer

@@ -27,6 +27,7 @@ export const pendingSchema = z.object({
       storeName: z.string(),
       ownerName: z.string(),
       email: z.string().optional(),
+      receiptsBy: z.enum(["WHATSAPP", "EMAIL"]).optional(),
       categoryId: z.string(),
       link: z.string().optional(),
       sellType: z.enum(["ONLINE", "SOCIAL", "PHYSICAL"]),

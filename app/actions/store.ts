@@ -72,7 +72,8 @@ export async function businessAction(_: FormState, form: FormData): Promise<Form
     const { storeId } = await owner();
     const d = parseForm(
       z.object({
-        invoiceEmail: z.email("Check the email address."),
+        receiptsBy: z.enum(["WHATSAPP", "EMAIL"]).default("WHATSAPP"),
+        invoiceEmail: z.union([z.literal(""), z.email("Check the email address.")]).optional(),
         registrationNo: z.string().trim().max(40).optional(),
       }),
       form,

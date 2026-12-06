@@ -44,6 +44,11 @@ enum PauseReason {
   ADMIN
 }
 
+enum ReceiptChannel {
+  WHATSAPP
+  EMAIL
+}
+
 enum SellType {
   ONLINE
   SOCIAL
@@ -271,7 +276,8 @@ model Store {
   monthlyCapCents Int?
   alertsOn        Boolean      @default(true)
   registrationNo  String?
-  invoiceEmail    String?
+  receiptsBy      ReceiptChannel @default(WHATSAPP) // where top-up receipts go
+  invoiceEmail    String? // required when receiptsBy is EMAIL
   introducerId    String? // Partner of type STORE_INTRODUCER
   introducerCode  String? // code typed at store sign-up, kept even if it matched nobody
   introducer      Partner?     @relation("IntroducedStores", fields: [introducerId], references: [id])

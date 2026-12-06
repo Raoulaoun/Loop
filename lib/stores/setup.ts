@@ -1,6 +1,8 @@
 import { AppError } from "@/lib/errors";
+import type { ReceiptChannel } from "@/lib/generated/prisma/client";
 import { transaction, type Tx } from "@/lib/tx";
 import { openReview } from "./content";
+import { receiptsInput } from "./signup";
 
 // Board B · Get your store live: five steps, then submit for review.
 
@@ -48,9 +50,9 @@ export async function setupSteps(client: Pick<Tx, "store">, storeId: string): Pr
     {
       key: "business",
       title: "Add your business details",
-      done: !!store.invoiceEmail,
+      done: store.receiptsBy === "WHATSAPP" || !!store.invoiceEmail,
       href: "/store/setup#business",
-      hint: "Where we send receipts for your top-ups.",
+      hint: "Choose WhatsApp or email for your top-up receipts.",
     },
   ];
 }
@@ -58,13 +60,14 @@ export async function setupSteps(client: Pick<Tx, "store">, storeId: string): Pr
 /** Save business details (setup step 5). */
 export async function updateBusiness(
   storeId: string,
-  input: { invoiceEmail: string; registrationNo?: string },
+  input: { receiptsBy: ReceiptChannel; invoiceEmail?: string; registrationNo?: string },
 ) {
+  const receipts = receiptsInput(input.receiptsBy, input.invoiceEmail, "invoiceEmail");
   return transaction(async (tx) => {
     await tx.store.update({
       where: { id: storeId },
       data: {
-        invoiceEmail: input.invoiceEmail.trim(),
+        ...receipts,
         registrationNo: input.registrationNo?.trim() || null,
       },
     });

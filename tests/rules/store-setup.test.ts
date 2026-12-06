@@ -21,7 +21,7 @@ async function readyStore() {
   await updateProfile(store.id, { about: "Shoes and bags", area: "Hamra" });
   await addPhoto(store.id, "LOGO", "/x/logo.webp");
   await createPerk(store.id, perkInput);
-  await updateBusiness(store.id, { invoiceEmail: "a@b.co" });
+  await updateBusiness(store.id, { receiptsBy: "EMAIL", invoiceEmail: "a@b.co" });
   return { store, owner };
 }
 
@@ -31,7 +31,8 @@ describe("store setup and review (milestones 6 and 7)", () => {
     await db.store.update({ where: { id: store.id }, data: { liveAt: null } });
     const steps = await setupSteps(db, store.id);
     expect(steps).toHaveLength(5);
-    expect(steps.filter((s) => s.done).map((s) => s.key)).toEqual(["account"]);
+    // Receipts default to WhatsApp, so the business step starts done.
+    expect(steps.filter((s) => s.done).map((s) => s.key)).toEqual(["account", "business"]);
     await expect(submitStore(store.id, owner.id)).rejects.toMatchObject({
       code: "SETUP_INCOMPLETE",
     });
@@ -173,5 +174,24 @@ describe("store setup and review (milestones 6 and 7)", () => {
     const fresh = await createPerk(store.id, perkInput);
     expect(fresh.status).toBe("IN_REVIEW");
     await expect(setPerkState(store.id, a.id, "resume")).resolves.toBeDefined();
+  });
+});
+
+describe("receipts by WhatsApp or email", () => {
+  it("WhatsApp needs no email and completes the business step; email needs an address", async () => {
+    const { store } = await makeStore({ status: "SETTING_UP" });
+    await updateBusiness(store.id, { receiptsBy: "WHATSAPP" });
+    let s = await db.store.findUniqueOrThrow({ where: { id: store.id } });
+    expect(s.receiptsBy).toBe("WHATSAPP");
+    expect(s.invoiceEmail).toBeNull();
+    const steps = await setupSteps(db, store.id);
+    expect(steps.find((x) => x.key === "business")?.done).toBe(true);
+
+    await expect(updateBusiness(store.id, { receiptsBy: "EMAIL" })).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
+    await updateBusiness(store.id, { receiptsBy: "EMAIL", invoiceEmail: " a@b.co " });
+    s = await db.store.findUniqueOrThrow({ where: { id: store.id } });
+    expect([s.receiptsBy, s.invoiceEmail]).toEqual(["EMAIL", "a@b.co"]);
   });
 });

@@ -17,7 +17,7 @@ import {
   type Pending,
 } from "@/lib/pending";
 import { applyPartner } from "@/lib/partners/manage";
-import { createStore } from "@/lib/stores/signup";
+import { createStore, receiptsInput } from "@/lib/stores/signup";
 
 const VERIFY_PATH: Record<Pending["purpose"], string> = {
   signin: "/signin/verify",
@@ -96,6 +96,7 @@ const storeSignupSchema = z.object({
   storeName: z.string().trim().min(1, "Add your store's name.").max(60),
   ownerName: z.string().trim().min(1, "Add your name.").max(80),
   phone: z.string().optional(),
+  receiptsBy: z.enum(["WHATSAPP", "EMAIL"]).default("WHATSAPP"),
   email: z.union([z.literal(""), z.email("Check the email address.")]).optional(),
   categoryId: z.string().min(1, "Pick a category."),
   link: z.string().trim().max(200).optional(),
@@ -114,11 +115,13 @@ export async function storeSignupAction(_: FormState, form: FormData): Promise<F
       storeName: d.storeName,
       ownerName: d.ownerName,
       email: d.email || undefined,
+      receiptsBy: d.receiptsBy,
       categoryId: d.categoryId,
       link: d.link || undefined,
       sellType: d.sellType,
       introducerCode: d.introducerCode || undefined,
     };
+    receiptsInput(store.receiptsBy, store.email); // ask for a missing email before any code is sent
     const me = await getCurrentUser();
     if (me) {
       await createStore(me.id, store);

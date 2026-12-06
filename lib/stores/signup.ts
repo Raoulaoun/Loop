@@ -1,6 +1,6 @@
 import { slugify, normalizePartnerCode } from "@/lib/codes";
 import { AppError } from "@/lib/errors";
-import type { SellType } from "@/lib/generated/prisma/client";
+import type { ReceiptChannel, SellType } from "@/lib/generated/prisma/client";
 import { transaction } from "@/lib/tx";
 
 export const SELL_TYPES: { value: SellType; label: string }[] = [
@@ -8,6 +8,25 @@ export const SELL_TYPES: { value: SellType; label: string }[] = [
   { value: "SOCIAL", label: "Instagram or WhatsApp" },
   { value: "PHYSICAL", label: "Physical shop" },
 ];
+
+export const RECEIPT_OPTIONS: { value: ReceiptChannel; label: string }[] = [
+  { value: "WHATSAPP", label: "WhatsApp" },
+  { value: "EMAIL", label: "Email" },
+];
+
+/** Where receipts go: WhatsApp by default; email needs an address. */
+export function receiptsInput(
+  receiptsBy: ReceiptChannel | undefined,
+  email: string | undefined,
+  field = "email",
+) {
+  const invoiceEmail = email?.trim() || null;
+  if (receiptsBy === "EMAIL" && !invoiceEmail)
+    throw new AppError("INVALID_INPUT", undefined, {
+      fields: { [field]: "Add the email for your receipts, or pick WhatsApp." },
+    });
+  return { receiptsBy: receiptsBy ?? "WHATSAPP", invoiceEmail };
+}
 
 /** "https://x.com", "x.com", "@handle", "instagram.com/handle" → website or instagram. */
 export function splitLink(link: string | undefined): { website?: string; instagram?: string } {
@@ -30,6 +49,7 @@ export async function createStore(
     storeName: string;
     ownerName: string;
     email?: string;
+    receiptsBy?: ReceiptChannel;
     categoryId: string;
     link?: string;
     sellType: SellType;
@@ -41,6 +61,8 @@ export async function createStore(
     throw new AppError("INVALID_INPUT", undefined, {
       fields: { storeName: "Add your store's name." },
     });
+
+  const receipts = receiptsInput(input.receiptsBy, input.email);
 
   return transaction(async (tx) => {
     const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
@@ -77,7 +99,7 @@ export async function createStore(
         categoryId: category.id,
         sellType: input.sellType,
         leadPriceCents: category.leadPriceCents,
-        invoiceEmail: input.email?.trim() || null,
+        ...receipts,
         introducerId,
         introducerCode: code || null,
         users: { create: { userId, role: "STORE_OWNER" } },
