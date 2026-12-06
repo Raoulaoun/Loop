@@ -1,9 +1,10 @@
 import { safeEqual } from "@/lib/auth/secret";
-import { metaProvider } from "@/lib/whatsapp/meta";
+import { configuredProvider } from "@/lib/whatsapp/send";
 import { applyStatuses } from "@/lib/whatsapp/statuses";
 
-// WhatsApp Cloud API webhook: Meta calls GET once to verify the URL, then POSTs
-// delivery statuses. Configure it in the Meta app under WhatsApp → Configuration.
+// Delivery-status webhook for the configured provider.
+// Bird: add the endpoint under Platform tools → Webhooks (signed with WHATSAPP_WEBHOOK_SECRET).
+// Meta: calls GET once to verify the URL (WHATSAPP_VERIFY_TOKEN), then POSTs statuses.
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -15,9 +16,10 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  if (process.env.WHATSAPP_PROVIDER !== "meta") return new Response("Not found", { status: 404 });
+  const name = process.env.WHATSAPP_PROVIDER;
+  if (name !== "bird" && name !== "meta") return new Response("Not found", { status: 404 });
   try {
-    const updates = await metaProvider().parseStatusWebhook(req);
+    const updates = await configuredProvider().parseStatusWebhook(req);
     const changed = await applyStatuses(updates);
     return Response.json({ ok: true, changed });
   } catch (e) {

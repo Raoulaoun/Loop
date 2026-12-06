@@ -78,7 +78,7 @@ The generated client lives in `lib/generated/prisma/` and is not committed. `npm
    | `JOBS_SECRET`                | 48+ random characters                   | `openssl rand -base64 48`; the cron service uses it too    |
    | `APP_URL`                    | `https://<your-service>.up.railway.app` | Your custom domain later. Used in links, QR codes and CSVs |
    | `TZ`                         | `Asia/Beirut`                           |                                                            |
-   | `WHATSAPP_PROVIDER`          | `dev` until WhatsApp is set up          | Then `meta`; see [WhatsApp](#whatsapp)                     |
+   | `WHATSAPP_PROVIDER`          | `dev` until WhatsApp is set up          | Then `bird`; see [WhatsApp](#whatsapp)                     |
    | `WHATSAPP_*`                 | see [WhatsApp](#whatsapp)               |                                                            |
    | `STORAGE_DIR` or `STORAGE_*` | see [Store photos](#store-photos)       |                                                            |
 
@@ -141,22 +141,26 @@ APP_URL=https://<your-app> JOBS_SECRET=<secret> npm run job -- partner-earnings
 
 ### WhatsApp
 
-Recommendation: the **WhatsApp Cloud API from Meta** directly. It's what `lib/whatsapp/meta.ts` speaks, needs no middleman, and charges only Meta's per-message rates (authentication templates are the cheap category). A BSP such as Twilio or 360dialog would also work but adds a monthly fee and a second dashboard; `lib/whatsapp/provider.ts` is the interface to implement if you switch.
+Loop sends WhatsApp through **Bird** (bird.com), in `lib/whatsapp/bird.ts`. (`lib/whatsapp/meta.ts` talks to Meta's Cloud API directly, if you ever switch: set `WHATSAPP_PROVIDER=meta`, see the comments in that file.)
 
-1. **Meta Business account.** At business.facebook.com, create or use a business portfolio and complete business verification (Lebanese commercial registration or similar; takes days).
-2. **App.** At developers.facebook.com: Create app → Business → add the WhatsApp product. Add a phone number that isn't already on WhatsApp (a new SIM or landline) and verify it.
-3. **Token.** Business settings → System users → add one with admin access, assign the app and the WhatsApp account, generate a permanent token with `whatsapp_business_messaging` and `whatsapp_business_management`.
-4. **Templates.** In WhatsApp Manager create each template in `lib/whatsapp/templates.ts`, language English (`en`), with the same name and its variables as `{{1}}`, `{{2}}`… in the order listed. `auth_code` must be an **Authentication** template with a copy-code button; the rest are **Utility**. Meta reviews each one.
-5. **Webhook** (delivery statuses, used for disputes on unreachable numbers). In the app: WhatsApp → Configuration → Callback URL `https://<your-app>/api/whatsapp/webhook`, Verify token = any random string, then subscribe to `messages`.
-6. **Railway variables:**
+There are two kinds of message:
 
-   | Name                      | Value                                                |
-   | ------------------------- | ---------------------------------------------------- |
-   | `WHATSAPP_PROVIDER`       | `meta`                                               |
-   | `WHATSAPP_API_URL`        | `https://graph.facebook.com/v21.0/<PHONE_NUMBER_ID>` |
-   | `WHATSAPP_API_KEY`        | the permanent token                                  |
-   | `WHATSAPP_WEBHOOK_SECRET` | the app secret (App settings → Basic)                |
-   | `WHATSAPP_VERIFY_TOKEN`   | the same random string as in step 5                  |
+- **Sign-in codes** (`auth_code`) use Bird's ready-made `bird_otp` template from Bird's shared WhatsApp number. Nothing to approve, no number to connect. This is enough to open sign-up.
+- **Everything else** (claim codes, store alerts, top-ups, partner messages) uses Loop's own templates from Loop's own number. Until that number is connected, these sends are recorded as failed in the `Message` table; the app still shows claim codes on screen.
+
+**Step 1: sign-in (do this first)**
+
+1. In Bird: top up the organization's wallet (each message is paid from it).
+2. Platform tools → **API keys** → create a key with the `whatsapp:write` scope. Copy it: it's shown once. It starts `bk_us1_` or `bk_eu1_`; the app picks the matching host.
+3. On Railway's web service set `WHATSAPP_PROVIDER=bird` and `WHATSAPP_API_KEY=<the key>`.
+4. Platform tools → **Webhooks** → add endpoint `https://<your-app>/api/whatsapp/webhook`, subscribed to `whatsapp.sent`, `whatsapp.delivered`, `whatsapp.read`, `whatsapp.failed` and `whatsapp.rejected`. Copy the signing secret (`whsec_…`, shown once) into `WHATSAPP_WEBHOOK_SECRET`. Use the endpoint's **Test** button: it should answer 200. Statuses feed the auto-accept of "wrong number" flags (rule 7).
+5. Sign in at `/signin` with your own number.
+
+**Step 2: Loop's own number and templates**
+
+1. WhatsApp → Numbers → **Connect** a number that isn't on the WhatsApp app (or use coexistence for a WhatsApp Business app number) and follow Meta's signup. Set `WHATSAPP_FROM=+961…` to it.
+2. WhatsApp → **Templates** → create one template per entry in `lib/whatsapp/templates.ts`, with exactly the same name (`claim_code`, `store_new_lead`, …), language English, category **Utility**, and **named** variables with the names listed there (for example `{{store}}`, `{{code}}`, `{{perk}}`, `{{date}}` for `claim_code`). The text in `templates.ts` is the suggested wording. Submit each for Meta's review.
+3. Optional: author your own **Authentication** template branded "Loop" and set `WHATSAPP_AUTH_TEMPLATE` to its name; until then `bird_otp` is used.
 
 Numbers starting `+999` are never sent to, whatever the provider (`lib/whatsapp/test-numbers.ts`).
 
@@ -173,7 +177,7 @@ Without either, photos go to `.uploads/` in the container and are lost on each d
 
 Built but needing your accounts or a real phone to finish (milestone 10):
 
-- WhatsApp Cloud API set up and every template approved; sign in end to end with a real number.
+- Bird set up (key, webhook, then Loop's own number and templates approved); sign in end to end with a real number.
 - Cron service added on Railway, and the first hourly run checked in its logs.
 - Postgres backups on; a volume backup if photos are on a volume.
 - Privacy policy and terms (`/privacy`, `/terms`) reviewed by a lawyer: the current text is a draft.

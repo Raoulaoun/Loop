@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import type { Tx } from "@/lib/tx";
+import { birdProvider } from "./bird";
 import { devProvider } from "./dev";
 import { metaProvider } from "./meta";
 import type { WhatsAppProvider } from "./provider";
@@ -12,8 +13,16 @@ let cached: WhatsAppProvider | null = null;
 /** The configured provider. Test numbers (+999) always go to the dev provider. */
 export function providerFor(to: string): WhatsAppProvider {
   if (isTestPhone(to)) return devProvider;
-  if (!cached) cached = process.env.WHATSAPP_PROVIDER === "meta" ? metaProvider() : devProvider;
+  if (!cached) cached = configuredProvider();
   return cached;
+}
+
+/** The provider named by WHATSAPP_PROVIDER: "bird", "meta" or "dev" (the default). */
+export function configuredProvider(): WhatsAppProvider {
+  const name = process.env.WHATSAPP_PROVIDER ?? "dev";
+  if (name === "bird") return birdProvider();
+  if (name === "meta") return metaProvider();
+  return devProvider;
 }
 
 export function isDevProvider(): boolean {
