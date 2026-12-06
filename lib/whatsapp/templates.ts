@@ -1,36 +1,50 @@
 // WhatsApp templates (docs/loop-build-spec.md, "WhatsApp service").
-// The variable order here is the order of {{1}}, {{2}}… in the approved Meta templates.
+// Each template exists in Bird under the same name with named variables ({{store}}…);
+// see docs/whatsapp-templates.md. Meta refuses a template that starts or ends with a
+// variable, so each text has words on both ends.
 
 export const TEMPLATES = {
   auth_code: { vars: ["code"], text: "Your Loop code is {code}. It expires in 10 minutes." },
   claim_code: {
     vars: ["store", "code", "perk", "date"],
-    text: "Your code for {store}: {code}. {perk}. Valid until {date}.",
+    text: "Here is your Loop code for {store}: {code}. Perk: {perk}. Valid until {date}. Show this code when you pay.",
   },
   store_new_lead: {
     vars: ["member", "perk"],
-    text: "New Loop lead: {member} claimed {perk}. Reply within your contact rules.",
+    text: "New Loop lead: {member} claimed {perk}. Please follow your contact rules when you reach out.",
   },
   store_review_result: {
     vars: ["item", "result", "note"],
-    text: "Your {item} was {result}. {note}",
+    text: "Loop update: your {item} was {result}. Note from Loop: {note}. Open your store panel for details.",
   },
   store_low_balance: {
     vars: ["store", "amount"],
-    text: "{store} has ${amount} left on Loop. Top up to stay live.",
+    text: "Heads up: {store} has ${amount} left on Loop. Top up to keep your perks live.",
   },
-  store_paused: { vars: ["reason"], text: "Your perks are paused: {reason}." },
-  store_resumed: { vars: ["reason"], text: "Your perks are live again: {reason}." },
+  store_paused: {
+    vars: ["reason"],
+    text: "Your Loop perks are paused: {reason}. Open your store panel to see what to do.",
+  },
+  store_resumed: {
+    vars: ["reason"],
+    text: "Good news: your Loop perks are live again, {reason}. Members can claim them now.",
+  },
   topup_confirmed: {
     vars: ["paid", "credit", "store"],
-    text: "We received ${paid}. ${credit} credit added to {store}.",
+    text: "We received your payment of ${paid}. ${credit} of credit was added to {store}. Thank you.",
   },
-  dispute_result: { vars: ["member", "result"], text: "Your flag on {member} was {result}." },
+  dispute_result: {
+    vars: ["member", "result"],
+    text: "Your flag on the lead from {member} was {result}. See your leads page for details.",
+  },
   partner_approved: {
     vars: ["code", "link"],
-    text: "You're a Loop partner. Your code: {code}. Link: {link}",
+    text: "Welcome to Loop partners. Your code is {code} and your link is {link}. Share it to start earning.",
   },
-  partner_paid: { vars: ["amount", "month"], text: "We paid you ${amount} for {month}." },
+  partner_paid: {
+    vars: ["amount", "month"],
+    text: "We paid you ${amount} for {month}. Thank you for growing Loop.",
+  },
 } as const satisfies Record<string, { vars: readonly string[]; text: string }>;
 
 export type TemplateName = keyof typeof TEMPLATES;

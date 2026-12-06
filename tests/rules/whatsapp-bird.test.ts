@@ -7,6 +7,7 @@ import {
   parseBirdEvent,
   verifyStandardWebhook,
 } from "@/lib/whatsapp/bird";
+import { TEMPLATES } from "@/lib/whatsapp/templates";
 
 const SECRET = "whsec_" + Buffer.from("loop-test-signing-key-0123456789").toString("base64");
 
@@ -71,6 +72,23 @@ describe("WhatsApp via Bird", () => {
         },
       ),
     ).toThrow(/WHATSAPP_FROM/);
+  });
+
+  it("sends an empty variable as a dash, since WhatsApp refuses empty values", () => {
+    const body = birdMessageBody(
+      "+96176157762",
+      "store_review_result",
+      { item: "store", result: "approved", note: "" },
+      { from: "+9611234567", authTemplate: "bird_otp" },
+    );
+    expect(body.template.parameters).toEqual({ item: "store", result: "approved", note: "–" });
+  });
+
+  it("keeps every template's text free of a variable at the start or end (Meta's rule)", () => {
+    for (const [name, t] of Object.entries(TEMPLATES)) {
+      expect(t.text, name).not.toMatch(/^\{/);
+      expect(t.text, name).not.toMatch(/\}[.!]?$/);
+    }
   });
 
   it("posts to Bird with a Bearer key and returns the wam_ id", async () => {

@@ -16,6 +16,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         { href: "/admin/stores", label: "Stores" },
         { href: "/admin/members", label: "Members" },
         { href: "/admin/partners", label: "Partners", badge: q.applications },
+        { href: "/admin/activity", label: "Activity" },
         { href: "/admin/settings", label: "Settings" },
       ]}
     >

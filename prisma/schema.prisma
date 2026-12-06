@@ -541,3 +541,17 @@ model Setting {
   key   String @id
   value Json
 }
+
+/// Server errors caught by instrumentation.ts (error monitoring, milestone 10). Kept 30 days.
+model ErrorLog {
+  id        String   @id @default(cuid())
+  message   String
+  digest    String?
+  path      String
+  method    String
+  routePath String?
+  routeType String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

@@ -4,6 +4,7 @@ import { settingDefaults } from "@/lib/settings";
 
 const TABLES = [
   "AuditLog",
+  "ErrorLog",
   "ReviewItem",
   "Message",
   "PartnerEarning",

@@ -150,7 +150,10 @@ export const JOBS = {
       },
     });
     const s = await db.session.deleteMany({ where: { expiresAt: { lt: now } } });
-    return { verifications: v.count, sessions: s.count };
+    const e = await db.errorLog.deleteMany({
+      where: { createdAt: { lt: new Date(now.getTime() - 30 * 86_400_000) } },
+    });
+    return { verifications: v.count, sessions: s.count, errors: e.count };
   },
 } satisfies Record<string, (now: Date) => Promise<Record<string, unknown>>>;
 
@@ -163,7 +166,23 @@ export async function runJob<N extends JobName>(
   now = new Date(),
 ): Promise<Awaited<ReturnType<(typeof JOBS)[N]>>> {
   const started = Date.now();
-  const result = (await JOBS[name](now)) as Awaited<ReturnType<(typeof JOBS)[N]>>;
+  let result: Awaited<ReturnType<(typeof JOBS)[N]>>;
+  try {
+    result = (await JOBS[name](now)) as Awaited<ReturnType<(typeof JOBS)[N]>>;
+  } catch (e) {
+    // Failed runs are logged too, so admin → Activity shows them.
+    await db.auditLog
+      .create({
+        data: {
+          actorId: null,
+          action: `job.${name}.failed`,
+          target: `job:${name}`,
+          data: { error: e instanceof Error ? e.message : String(e), ms: Date.now() - started },
+        },
+      })
+      .catch(() => {});
+    throw e;
+  }
   await db.auditLog.create({
     data: {
       actorId: null,

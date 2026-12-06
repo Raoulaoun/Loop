@@ -78,7 +78,8 @@ export function birdMessageBody(
   opts: { from?: string; authTemplate: string },
 ) {
   const parameters: Record<string, string> = {};
-  for (const v of TEMPLATES[template].vars) parameters[v] = vars[v] ?? "";
+  // WhatsApp refuses empty variables, so an empty value is sent as a dash.
+  for (const v of TEMPLATES[template].vars) parameters[v] = vars[v]?.trim() || "–";
   if (template === "auth_code") {
     const slug = opts.authTemplate;
     // Managed bird_ templates send from Bird's shared number: no `from`.

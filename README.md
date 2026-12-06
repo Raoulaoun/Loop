@@ -5,6 +5,7 @@ Loop is a free discount membership for Lebanon. Stores pay per opted-in lead. Th
 - Build spec (source of truth): [`docs/loop-build-spec.md`](docs/loop-build-spec.md)
 - Business plan: [`docs/loop-plan.md`](docs/loop-plan.md)
 - Seed data and how it departs from the canvas: [`docs/seed-data.md`](docs/seed-data.md)
+- WhatsApp templates to create in Bird: [`docs/whatsapp-templates.md`](docs/whatsapp-templates.md)
 - Designs: the [Loop website canvas](https://claude.ai/artifact/NZxMh2m1mdhaANyXz1jFUp) and the [Loop logo](https://claude.ai/artifact/SDkd92UHSDBjVKdKtTdmSJ)
 
 **Status:** milestones 1–9 are built and tested (member site, store panel, admin, partners, scheduled jobs). Milestone 10 (launch hardening) is partly done: what's left needs the real WhatsApp account, Railway and real phones. See [Before launch](#before-launch).
@@ -37,22 +38,23 @@ With `WHATSAPP_PROVIDER=dev`, nothing is sent: messages go to the server log and
 
 ## Scripts
 
-| Command                                   | Does                                                                                           |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `npm run dev`                             | Development server                                                                             |
-| `npm run build` / `npm start`             | Production build and server                                                                    |
-| `npm run lint`                            | ESLint                                                                                         |
-| `npm run format` / `npm run format:check` | Prettier, including Tailwind class order                                                       |
-| `npm run typecheck`                       | Generates Next route types, then runs `tsc`                                                    |
-| `npm test`                                | Vitest: the business rules in `tests/rules/`, against `TEST_DATABASE_URL`                      |
-| `npm run db:migrate`                      | Create and apply a migration after changing `prisma/schema.prisma` (development only)          |
-| `npm run db:deploy`                       | Apply existing migrations (production; Railway runs it before each deploy)                     |
-| `npm run db:seed`                         | Wipe the database and load the sample data. Refuses to run if any user has a real phone number |
-| `npm run db:studio`                       | Browse the database in Prisma Studio                                                           |
-| `npm run admin:grant -- 76157762`         | Give a phone number the admin role (creates the user if needed)                                |
-| `npm run job -- <name>` or `-- due`       | Call one scheduled job, or every job due this hour (needs `APP_URL` and `JOBS_SECRET`)         |
+| Command                                   | Does                                                                                              |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `npm run dev`                             | Development server                                                                                |
+| `npm run build` / `npm start`             | Production build and server                                                                       |
+| `npm run lint`                            | ESLint                                                                                            |
+| `npm run format` / `npm run format:check` | Prettier, including Tailwind class order                                                          |
+| `npm run typecheck`                       | Generates Next route types, then runs `tsc`                                                       |
+| `npm test`                                | Vitest: the business rules in `tests/rules/`, against `TEST_DATABASE_URL`                         |
+| `npm run db:migrate`                      | Create and apply a migration after changing `prisma/schema.prisma` (development only)             |
+| `npm run db:deploy`                       | Apply existing migrations (production; Railway runs it before each deploy)                        |
+| `npm run db:seed`                         | Wipe the database and load the sample data. Refuses to run if any user has a real phone number    |
+| `npm run db:studio`                       | Browse the database in Prisma Studio                                                              |
+| `npm run admin:grant -- 76157762`         | Give a phone number the admin role (creates the user if needed)                                   |
+| `npm run job -- <name>` or `-- due`       | Call one scheduled job, or every job due this hour (needs `APP_URL` and `JOBS_SECRET`)            |
+| `npm run e2e`                             | The launch run-through in a browser (Playwright). Needs `npm run db:seed` and `npm run dev` first |
 
-GitHub Actions (`.github/workflows/ci.yml`) runs format check, lint, typecheck, tests and a build on each push, with a Postgres service.
+GitHub Actions (`.github/workflows/ci.yml`) runs format check, lint, typecheck, tests and a build on each push, and in a second job the launch run-through (`tests/e2e/launch.spec.ts`) on a freshly seeded database.
 
 ## Changing the database
 
@@ -169,7 +171,7 @@ There are two kinds of message:
 **Step 2: Loop's own number and templates**
 
 1. WhatsApp → Numbers → **Connect** a number that isn't on the WhatsApp app (or use coexistence for a WhatsApp Business app number) and follow Meta's signup. Set `WHATSAPP_FROM=+961…` to it.
-2. WhatsApp → **Templates** → create one template per entry in `lib/whatsapp/templates.ts`, with exactly the same name (`claim_code`, `store_new_lead`, …), language English, category **Utility**, and **named** variables with the names listed there (for example `{{store}}`, `{{code}}`, `{{perk}}`, `{{date}}` for `claim_code`). The text in `templates.ts` is the suggested wording. Submit each for Meta's review.
+2. WhatsApp → **Templates** → create the ten templates in [`docs/whatsapp-templates.md`](docs/whatsapp-templates.md), with exactly those names, texts and named variables. Submit each for Meta's review.
 3. Optional: author your own **Authentication** template branded "Loop" and set `WHATSAPP_AUTH_TEMPLATE` to its name; until then `bird_otp` is used.
 
 Numbers starting `+999` are never sent to, whatever the provider (`lib/whatsapp/test-numbers.ts`).
@@ -183,16 +185,26 @@ Photos are re-encoded to WebP (max 5 MB upload). Two options:
 
 Without either, photos go to `.uploads/` in the container and are lost on each deploy.
 
+## Monitoring
+
+**Admin → Activity** (`/admin/activity`) shows:
+
+- server errors from the last 30 days, caught by `instrumentation.ts` (also printed as JSON lines in Railway's logs);
+- WhatsApp sends that failed (Bird's reason is in the web service's logs: search for "send failed");
+- each scheduled job's last run, marked **Late** when an hourly job hasn't run for 2 hours or a daily one for 26, and **Failing** when its last run threw;
+- the audit log: every admin write, store action and job run, filterable by area and target.
+
 ## Before launch
 
-Built but needing your accounts or a real phone to finish (milestone 10):
+Done: Railway project, database, web app and hourly cron; Bird sign-in codes; error monitoring and audit log review (Admin → Activity); the launch run-through test.
 
-- Bird set up (key, webhook, then Loop's own number and templates approved); sign in end to end with a real number.
-- Cron service added on Railway, and the first hourly run checked in its logs.
-- Postgres backups on; a volume backup if photos are on a volume.
+Still needing your accounts or real phones (milestone 10):
+
+- Replace the Bird API key that was shared in chat, then connect Loop's own WhatsApp number (`WHATSAPP_FROM`) and get the ten templates in `docs/whatsapp-templates.md` approved.
+- Postgres backups: Railway → Postgres → Backups (needs the Pro plan), and a backup of the `loop-volume` volume that holds store photos.
 - Privacy policy and terms (`/privacy`, `/terms`) reviewed by a lawyer: the current text is a draft.
-- Error monitoring (for example Sentry) if you want alerts beyond Railway's logs.
-- Custom domain, then `APP_URL` updated.
+- Custom domain on the `Loop` service, then `APP_URL` and Bird's webhook URL updated.
+- The launch run-through on production with real phones: a store signs up, gets approved, tops up; a member joins through a partner link, claims, opts in; the store validates; the partner sees the earning after month end.
 
 ## Project layout
 

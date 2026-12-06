@@ -38,3 +38,40 @@ jobs:
           SESSION_SECRET: ci-build-only-secret-not-used-anywhere-else
           JOBS_SECRET: ci-build-only
           APP_URL: http://localhost:3000
+
+  e2e:
+    # The launch run-through (spec, milestone 10) on a freshly seeded database.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: loop
+          POSTGRES_PASSWORD: loop
+          POSTGRES_DB: loop_e2e_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U loop" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://loop:loop@localhost:5432/loop_e2e_test
+      TZ: Asia/Beirut
+      WHATSAPP_PROVIDER: dev
+      APP_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx prisma migrate deploy
+      - run: npm run db:seed
+      # The dev server, because sign-in codes are only shown on screen outside production.
+      - run: |
+          (npm run dev > dev.log 2>&1 &)
+          for i in $(seq 1 90); do curl -sf http://localhost:3000/api/health && exit 0; sleep 2; done
+          exit 1
+      - run: npm run e2e
+      - if: failure()
+        run: tail -n 200 dev.log
