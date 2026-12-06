@@ -1,4 +1,4 @@
-import { CHRISTMAS_NOTE, isChristmasFree } from "@/lib/christmas";
+import { CHRISTMAS_NOTE, isChristmasFree, OWN_CLIENT_NOTE } from "@/lib/christmas";
 import { getSetting } from "@/lib/settings";
 import type { Tx } from "@/lib/tx";
 import { queueMessage } from "@/lib/whatsapp";
@@ -26,8 +26,14 @@ export async function chargeLead(
 
   // 2. Enough credit and budget? If not: no charge, pause the store. The claim and consent stand.
   //    Inside the Christmas window every lead is free, so neither can block it.
+  //    A member who joined through this store's own link is its client: free for it, always.
   const store = await tx.store.findUniqueOrThrow({ where: { id: claim.storeId } });
-  const free = await isChristmasFree(tx, now);
+  const { storeId: joinedVia } = await tx.member.findUniqueOrThrow({
+    where: { id: claim.memberId },
+    select: { storeId: true },
+  });
+  const ownClient = joinedVia === store.id;
+  const free = ownClient || (await isChristmasFree(tx, now));
   const money = await getStoreMoney(tx, store.id, now);
   const reason = cannotPayReason(store, money, free);
   if (reason) {
@@ -58,7 +64,7 @@ export async function chargeLead(
       bonusCents: free ? 0 : -bonusPart,
       status: free ? "FINAL" : "PENDING",
       finalAt: free ? now : null,
-      note: free ? CHRISTMAS_NOTE : null,
+      note: ownClient ? OWN_CLIENT_NOTE : free ? CHRISTMAS_NOTE : null,
       leadId: lead.id,
       createdAt: now,
     },

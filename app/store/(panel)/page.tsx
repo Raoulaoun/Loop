@@ -13,7 +13,9 @@ import {
   Table,
 } from "@/components/ui";
 import { ChristmasBanner } from "@/components/christmas";
+import { ShareButton } from "@/components/forms";
 import { requireStore } from "@/lib/auth";
+import { linkSignups, shopLink } from "@/lib/stores/link";
 import { christmasLeadCount, getChristmasWindow, phaseOf } from "@/lib/christmas";
 import { appNow } from "@/lib/clock";
 import { db } from "@/lib/db";
@@ -47,6 +49,8 @@ export default async function StoreOverview() {
     getChristmasWindow(db),
     christmasLeadCount(db, store.id),
   ]);
+  const signups = await linkSignups(store.id);
+  const link = shopLink(store.slug);
   const phase = phaseOf(w, now);
   const leadsLeft = Math.floor(money.available / store.leadPriceCents);
 
@@ -114,6 +118,24 @@ export default async function StoreOverview() {
           </p>
         </Card>
       )}
+
+      <Card className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-lg font-medium" data-link-signups={signups.total}>
+            Sign-ups from your link: {signups.total}
+          </p>
+          <p className="text-muted mt-1 text-sm">
+            Share it with your customers. Whoever joins with it can hear from you, and their leads
+            at your store are always free. <Link href="/store/leads?tab=link">See them</Link>
+          </p>
+          <p className="text-ink-2 mt-2 font-mono text-sm break-all">{link}</p>
+        </div>
+        <ShareButton
+          text={`Join Loop with ${store.name} and get member perks`}
+          url={link}
+          label="Share your link"
+        />
+      </Card>
 
       {store.monthlyCapCents && (
         <Card className="flex flex-col gap-2">

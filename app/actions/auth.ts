@@ -57,6 +57,8 @@ export async function joinAction(_: FormState, form: FormData): Promise<FormStat
         consent: z.literal("on", { message: "Tick the box to agree." }),
         alerts: z.string().optional(),
         next: z.string().optional(),
+        shop: z.string().trim().max(80).optional(),
+        shopContact: z.string().optional(),
       }),
       form,
     );
@@ -68,6 +70,8 @@ export async function joinAction(_: FormState, form: FormData): Promise<FormStat
       invite: d.invite || undefined,
       alerts: d.alerts === "on",
       consent: true,
+      shop: d.shop || undefined,
+      shopContact: d.shopContact === "on",
     };
     // Signed in already (a store owner or partner joining as a member): the number is verified.
     if (me) {
@@ -75,6 +79,7 @@ export async function joinAction(_: FormState, form: FormData): Promise<FormStat
         userId: me.id,
         ...join,
         typedCode: join.invite,
+        shopSlug: join.shop,
         ...(await attributionCookies()),
       });
       redirect(safeNext(d.next) ?? "/perks");
@@ -153,6 +158,8 @@ export async function verifyAction(_: FormState, form: FormData): Promise<FormSt
         alerts: pending.join.alerts,
         consent: pending.join.consent,
         typedCode: pending.join.invite,
+        shopSlug: pending.join.shop,
+        shopContact: pending.join.shopContact,
         ...attribution,
       });
       to = pending.next ?? "/perks";

@@ -7,6 +7,12 @@ export const LOOP_GENERAL_WORDING = {
   text: "I agree that Loop keeps my details to send me perks, news and surveys.",
   ver: "loop-general-v1",
 };
+/** Pre-ticked box on a shop's own sign-up link (/join?shop=<slug>), with its notice. */
+export const SHOP_LINK_WORDING = {
+  text: (store: string) =>
+    `Let ${store} contact me. By joining here, you agree to hear from ${store}. You can opt out any time.`,
+  ver: "shop-link-v1",
+};
 export const WHATSAPP_ALERTS_WORDING = {
   text: "Send me new perks on WhatsApp.",
   ver: "whatsapp-alerts-v1",
@@ -18,10 +24,16 @@ export const WHATSAPP_ALERTS_WORDING = {
  * existing member unchanged if there already is one.
  */
 export async function joinLoop(
-  input: { userId: string; name: string; alerts: boolean; consent: boolean } & Omit<
-    AttributionInput,
-    "phone"
-  >,
+  input: {
+    userId: string;
+    name: string;
+    alerts: boolean;
+    consent: boolean;
+    /** Joined through a store's own link: that store is recorded on the member. */
+    shopSlug?: string | null;
+    /** The "Let <Shop> contact me" box on that link, pre-ticked; the member may untick it. */
+    shopContact?: boolean;
+  } & Omit<AttributionInput, "phone">,
   now = new Date(),
 ) {
   const name = input.name.trim().replace(/\s+/g, " ").slice(0, 80);
@@ -37,6 +49,17 @@ export async function joinLoop(
     if (user.member) return user.member;
 
     const attribution = await resolveAttribution(tx, { ...input, phone: user.phone });
+    // A store's own link: recorded on the member (storeId). A partner or friend's code still
+    // decides the source; the store earns no commission, it just gets its client (free leads).
+    const shop = input.shopSlug
+      ? await tx.store.findUnique({ where: { slug: input.shopSlug } })
+      : null;
+    const fromShop =
+      shop && shop.demo === user.demo && ["LIVE", "PAUSED"].includes(shop.status) ? shop : null;
+    if (fromShop && attribution.sourceType === "NONE") {
+      attribution.sourceType = "STORE_INVITE";
+      attribution.sourceCode = fromShop.slug;
+    }
     const memberNo = await freshCode(
       newMemberNo,
       async (c) => !!(await tx.member.findUnique({ where: { memberNo: c } })),
@@ -61,6 +84,7 @@ export async function joinLoop(
         inviteCode,
         deviceId: input.deviceId ?? null,
         ...attribution,
+        storeId: fromShop?.id ?? null,
         joinedAt: now,
         consents: {
           create: [
@@ -76,6 +100,17 @@ export async function joinLoop(
                     scope: "WHATSAPP_ALERTS" as const,
                     wording: WHATSAPP_ALERTS_WORDING.text,
                     wordingVer: WHATSAPP_ALERTS_WORDING.ver,
+                    givenAt: now,
+                  },
+                ]
+              : []),
+            ...(fromShop && input.shopContact
+              ? [
+                  {
+                    scope: "STORE_CONTACT" as const,
+                    storeId: fromShop.id,
+                    wording: SHOP_LINK_WORDING.text(fromShop.name),
+                    wordingVer: SHOP_LINK_WORDING.ver,
                     givenAt: now,
                   },
                 ]

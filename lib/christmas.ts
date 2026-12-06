@@ -10,6 +10,8 @@ import type { Tx } from "@/lib/tx";
 // To switch the offer off without a deploy, move the dates into the past in admin settings.
 
 export const CHRISTMAS_NOTE = "Free during Christmas";
+/** Leads from members who joined through the store's own link are always free (lib/ledger/charge.ts). */
+export const OWN_CLIENT_NOTE = "Your client: joined with your link";
 
 export type ChristmasWindow = {
   /** First instant of the first free day (inclusive). */
@@ -60,18 +62,34 @@ export async function inChristmasCohort(
 ): Promise<boolean> {
   const w = await getChristmasWindow(client);
   return !!(await client.lead.findFirst({
-    where: { storeId, createdAt: { gte: w.start, lt: w.end } },
+    where: christmasLeads(storeId, w),
     select: { id: true },
   }));
 }
 
-/** A lead charged nothing: only Christmas leads are created at $0. */
-export function isFreeLead(lead: { priceCents: number }) {
-  return lead.priceCents === 0;
+export type LeadChargeType = "paid" | "free_christmas" | "own_client";
+
+/** How a lead was charged: paid, free at Christmas, or free because the store brought the member. */
+export function leadChargeType(lead: {
+  priceCents: number;
+  storeId: string;
+  member: { storeId: string | null };
+}): LeadChargeType {
+  if (lead.priceCents > 0) return "paid";
+  return lead.member.storeId === lead.storeId ? "own_client" : "free_christmas";
+}
+
+/** Christmas leads: in the window, and not the store's own link clients (those are free anyway). */
+function christmasLeads(storeId: string, w: Pick<ChristmasWindow, "start" | "end">) {
+  return {
+    storeId,
+    createdAt: { gte: w.start, lt: w.end },
+    OR: [{ member: { storeId: null } }, { member: { storeId: { not: storeId } } }],
+  };
 }
 
 /** Free Christmas leads a store got (count), for the store panel. */
 export async function christmasLeadCount(client: Pick<Tx, "setting" | "lead">, storeId: string) {
   const w = await getChristmasWindow(client);
-  return client.lead.count({ where: { storeId, createdAt: { gte: w.start, lt: w.end } } });
+  return client.lead.count({ where: christmasLeads(storeId, w) });
 }

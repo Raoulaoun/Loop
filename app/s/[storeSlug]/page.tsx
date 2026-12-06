@@ -191,6 +191,7 @@ export default async function StorePage({ params }: PageProps<"/s/[storeSlug]">)
                         <input
                           type="checkbox"
                           name="optIn"
+                          defaultChecked={user?.member?.storeId === store.id}
                           className="accent-emerald mt-0.5 size-[22px] shrink-0"
                         />
                         <span className="text-[15px] leading-snug">

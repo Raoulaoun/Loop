@@ -7,7 +7,9 @@ import { ActionForm, FieldError, SubmitButton } from "@/components/forms";
 import { Field, Input, Notice } from "@/components/ui";
 import { describeCode } from "@/lib/attribution/lookup";
 import { getCurrentUser } from "@/lib/auth";
+import { db } from "@/lib/db";
 import { formatPhone } from "@/lib/phone";
+import { STORE_CONTACT_WORDING } from "@/lib/claims/claim";
 import { LOOP_GENERAL_WORDING, WHATSAPP_ALERTS_WORDING } from "@/lib/members/join";
 import { attributionCookies, safeNext } from "@/lib/pending";
 
@@ -20,6 +22,18 @@ export default async function JoinPage({ searchParams }: PageProps<"/join">) {
   if (user?.member) redirect(next ?? "/perks");
   const { linkCode } = await attributionCookies();
   const invitedBy = await describeCode(linkCode);
+  // A store's own sign-up link: /join?shop=<slug>.
+  const shopSlug = [sp.shop].flat()[0];
+  const shopRow = shopSlug
+    ? await db.store.findUnique({
+        where: { slug: shopSlug },
+        select: { slug: true, name: true, status: true, demo: true },
+      })
+    : null;
+  const shop =
+    shopRow && ["LIVE", "PAUSED"].includes(shopRow.status) && shopRow.demo === (user?.demo ?? false)
+      ? shopRow
+      : null;
 
   return (
     <AuthShell back={next ?? "/"}>
@@ -28,6 +42,12 @@ export default async function JoinPage({ searchParams }: PageProps<"/join">) {
       <p className="text-muted mt-2 mb-6 text-[16px]">
         Free, takes a minute. We&apos;ll send a code to your WhatsApp.
       </p>
+      {shop && (
+        <Notice tone="ok" className="mb-5">
+          By joining here, you agree to hear from <strong>{shop.name}</strong>. You can opt out any
+          time.
+        </Notice>
+      )}
       {invitedBy && (
         <Notice tone="ok" className="mb-5">
           Invited by <strong>{invitedBy}</strong>
@@ -66,6 +86,7 @@ export default async function JoinPage({ searchParams }: PageProps<"/join">) {
           </Field>
         )}
         {next && <input type="hidden" name="next" value={next} />}
+        {shop && <input type="hidden" name="shop" value={shop.slug} />}
         <div className="mt-1 flex flex-col gap-4">
           <ConsentBox
             name="consent"
@@ -81,6 +102,13 @@ export default async function JoinPage({ searchParams }: PageProps<"/join">) {
           />
           <FieldError name="consent" />
           <ConsentBox name="alerts" label={WHATSAPP_ALERTS_WORDING.text.replace(/\.$/, "")} />
+          {shop && (
+            <ConsentBox
+              name="shopContact"
+              defaultChecked
+              label={`${STORE_CONTACT_WORDING.text(shop.name)} on WhatsApp about its offers`}
+            />
+          )}
         </div>
         <div className="mt-6">
           <SubmitButton full pendingText="Working…">

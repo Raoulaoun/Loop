@@ -13,7 +13,8 @@ import {
   Table,
 } from "@/components/ui";
 import { requireStore } from "@/lib/auth";
-import { getChristmasWindow, isFreeLead } from "@/lib/christmas";
+import { getChristmasWindow, leadChargeType } from "@/lib/christmas";
+import { linkSignups } from "@/lib/stores/link";
 import { appNow } from "@/lib/clock";
 import Link from "next/link";
 import { DISPUTE_REASONS } from "@/lib/disputes";
@@ -34,17 +35,20 @@ export default async function LeadsPage({ searchParams }: PageProps<"/store/lead
   const now = await appNow();
   const w = await getChristmasWindow(db);
   const christmas = sp.tab === "christmas";
-  const [leads, pendingDays] = await Promise.all([
+  const fromLink = sp.tab === "link";
+  const [leads, pendingDays, signups] = await Promise.all([
     storeLeads(store.id, christmas ? { since: w.start, until: w.end } : {}),
     getSetting(db, "pendingDays"),
+    linkSignups(store.id),
   ]);
   const tabs = [
-    { href: "/store/leads", label: "All leads", on: !christmas },
+    { href: "/store/leads", label: "All leads", on: !christmas && !fromLink },
     {
       href: "/store/leads?tab=christmas",
       label: `Christmas (${w.firstLabel} to ${w.lastLabel.replace(/^\w+ /, "")})`,
       on: christmas,
     },
+    { href: "/store/leads?tab=link", label: `From your link (${signups.total})`, on: fromLink },
   ];
   const windowMs = pendingDays * 86_400_000;
 
@@ -87,13 +91,16 @@ export default async function LeadsPage({ searchParams }: PageProps<"/store/lead
           </Link>
         ))}
       </nav>
-      {leads.length === 0 ? (
+      {fromLink ? (
+        <LinkClients signups={signups} now={now} storeName={store.name} />
+      ) : leads.length === 0 ? (
         <Empty>{christmas ? "No Christmas leads." : "No leads yet."}</Empty>
       ) : (
         <Table head={["Member", "WhatsApp", "Perk", "When", "Charge", ""]}>
           {leads.map((l) => {
             const charge = l.ledger[0];
-            const free = isFreeLead(l);
+            const type = leadChargeType(l);
+            const free = type !== "paid";
             const canFlag =
               !free && !l.dispute && now.getTime() - l.createdAt.getTime() <= windowMs;
             return (
@@ -113,8 +120,10 @@ export default async function LeadsPage({ searchParams }: PageProps<"/store/lead
                 </td>
                 <td className="text-muted">{perkTitle(l.claim.perk)}</td>
                 <td className="text-muted">{formatDay(l.createdAt, now)}</td>
-                <td data-charge={free ? "free" : "paid"}>
-                  {free ? (
+                <td data-charge={type}>
+                  {type === "own_client" ? (
+                    <Chip tone="green">Free (your client)</Chip>
+                  ) : type === "free_christmas" ? (
                     <Chip tone="green">Free (Christmas)</Chip>
                   ) : (
                     <>
@@ -172,5 +181,52 @@ export default async function LeadsPage({ searchParams }: PageProps<"/store/lead
         </Table>
       )}
     </>
+  );
+}
+
+/** Members who joined through the store's own link: its clients, free to contact. */
+function LinkClients({
+  signups,
+  now,
+  storeName,
+}: {
+  signups: Awaited<ReturnType<typeof linkSignups>>;
+  now: Date;
+  storeName: string;
+}) {
+  const unticked = signups.total - signups.clients.length;
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-muted text-sm">
+        People who joined Loop with your link and let you contact them. They&apos;re your clients:
+        their leads here are always free.
+        {unticked > 0 &&
+          ` ${unticked} more joined with your link but chose not to be contacted, so only the count shows.`}
+      </p>
+      {signups.clients.length === 0 ? (
+        <Empty>No sign-ups from your link yet. Share it from your Overview.</Empty>
+      ) : (
+        <Table head={["Member", "WhatsApp", "Joined"]}>
+          {signups.clients.map((m) => (
+            <tr key={m.id} data-link-client>
+              <td className="font-medium">{shortName(m.user.name)}</td>
+              <td>
+                <a
+                  href={whatsappLink(
+                    m.user.phone,
+                    `Hi ${m.user.name?.split(" ")[0] ?? ""}, it's ${storeName}. Thanks for joining Loop with our link.`,
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {formatPhone(m.user.phone)}
+                </a>
+              </td>
+              <td className="text-muted">{formatDay(m.joinedAt, now)}</td>
+            </tr>
+          ))}
+        </Table>
+      )}
+    </div>
   );
 }

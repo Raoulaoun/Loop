@@ -20,6 +20,8 @@ export const pendingSchema = z.object({
       invite: z.string().optional(),
       alerts: z.boolean(),
       consent: z.boolean(),
+      shop: z.string().optional(),
+      shopContact: z.boolean().optional(),
     })
     .optional(),
   store: z
