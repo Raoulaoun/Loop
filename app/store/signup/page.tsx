@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { storeSignupAction } from "@/app/actions/auth";
-import { AuthShell, PhoneInput, StepLabel } from "@/components/auth";
+import { AuthShell, PhoneInput, SignedInAs, StepLabel } from "@/components/auth";
 import { ActionForm, FieldError, SubmitButton } from "@/components/forms";
 import { Checkbox, Field, Input, Notice, Pills, Select } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { usd } from "@/lib/money";
-import { formatPhone } from "@/lib/phone";
 import { SELL_TYPES } from "@/lib/stores/signup";
 
 export const metadata: Metadata = { title: "Create your store account" };
@@ -22,6 +21,11 @@ export default async function StoreSignupPage({ searchParams }: PageProps<"/stor
     db.category.findMany({ orderBy: { name: "asc" } }),
   ]);
   const owned = user?.stores.filter((s) => s.role === "STORE_OWNER") ?? [];
+  // Back here after "Use another number", keeping what came from /for-stores.
+  const keep = new URLSearchParams();
+  for (const k of ["storeName", "categoryId", "link", "code"])
+    if (one(sp[k])) keep.set(k, one(sp[k]));
+  const here = `/store/signup${keep.size ? `?${keep}` : ""}`;
 
   return (
     <AuthShell
@@ -44,6 +48,15 @@ export default async function StoreSignupPage({ searchParams }: PageProps<"/stor
       <p className="text-muted mt-2 mb-6 text-[15px]">
         Free to list. You only pay for leads, from a prepaid balance.
       </p>
+      {user && (
+        <SignedInAs
+          name={user.name}
+          phone={user.phone}
+          next={here}
+          what="The store will be added to this account and its WhatsApp number."
+          className="mb-5"
+        />
+      )}
       {owned.length > 0 && (
         <Notice className="mb-5">
           You already have {owned.map((s) => s.store.name).join(", ")}.{" "}
@@ -65,26 +78,20 @@ export default async function StoreSignupPage({ searchParams }: PageProps<"/stor
           <Input
             id="ownerName"
             name="ownerName"
-            defaultValue={one(sp.ownerName) || user?.name || ""}
+            defaultValue={one(sp.ownerName) || (owned.length ? (user?.name ?? "") : "")}
             maxLength={80}
             required
           />
           <FieldError name="ownerName" />
         </Field>
-        {user ? (
-          <p className="text-muted text-sm">
-            WhatsApp: <span className="text-ink font-medium">{formatPhone(user.phone)}</span>
-          </p>
-        ) : (
-          <PhoneInput defaultValue={one(sp.phone)} />
-        )}
+        {!user && <PhoneInput defaultValue={one(sp.phone)} />}
         <Field label="Email for invoices" htmlFor="email" optional>
           <Input
             id="email"
             name="email"
             type="email"
             autoComplete="email"
-            defaultValue={user?.email ?? ""}
+            defaultValue={owned.length ? (user?.email ?? "") : ""}
           />
           <FieldError name="email" />
         </Field>

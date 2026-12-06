@@ -76,7 +76,8 @@ export async function clearPending() {
 
 /** Only allow same-site relative paths as "next". */
 export function safeNext(next: string | null | undefined): string | undefined {
-  if (!next || !next.startsWith("/") || next.startsWith("//")) return undefined;
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\"))
+    return undefined;
   return next;
 }
 

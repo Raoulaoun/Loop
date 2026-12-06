@@ -178,9 +178,10 @@ export async function resendAction(): Promise<FormState> {
   });
 }
 
-export async function signOutAction() {
+/** Signs out. A form may pass `next` to land somewhere else, e.g. back on a sign-up form. */
+export async function signOutAction(form?: FormData) {
   await endSession();
-  redirect("/");
+  redirect(safeNext(String(form?.get("next") ?? "")) ?? "/");
 }
 
 /** /earn application. Signed in: apply now. Otherwise verify the number first. */

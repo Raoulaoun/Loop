@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { resendAction, verifyAction } from "@/app/actions/auth";
+import { resendAction, signOutAction, verifyAction } from "@/app/actions/auth";
 import { formatPhone } from "@/lib/phone";
 import type { Pending } from "@/lib/pending";
 import { ActionForm, FieldError, SubmitButton } from "./forms";
@@ -171,6 +171,43 @@ export function VerifyStep({ pending, back }: { pending: Pending; back: string }
           </SubmitButton>
         </div>
       </ActionForm>
+    </div>
+  );
+}
+
+/**
+ * Says whose account a form will use when someone is already signed in on this device,
+ * with a way to switch: signs out and comes back to `next` so they can use another number.
+ */
+export function SignedInAs({
+  name,
+  phone,
+  next,
+  what,
+  className,
+}: {
+  name: string | null;
+  phone: string;
+  next: string;
+  what: string;
+  className?: string;
+}) {
+  return (
+    <div className={cx("border-mint-line bg-panel rounded-xl border px-4 py-3 text-sm", className)}>
+      <p className="text-muted leading-relaxed">
+        You&apos;re signed in as{" "}
+        <span className="text-ink font-medium">
+          {name ? `${name} • ` : ""}
+          {formatPhone(phone)}
+        </span>
+        . {what}
+      </p>
+      <form action={signOutAction} className="mt-2">
+        <input type="hidden" name="next" value={next} />
+        <button className="text-emerald font-medium underline underline-offset-4">
+          Not you? Use another number
+        </button>
+      </form>
     </div>
   );
 }

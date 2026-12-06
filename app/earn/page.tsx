@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { partnerApplyAction } from "@/app/actions/auth";
+import { SignedInAs } from "@/components/auth";
 import { ActionForm, FieldError, SubmitButton } from "@/components/forms";
 import { Eyebrow, H1, H2, Photo, StepCard, WRAP } from "@/components/marketing";
 import { SiteFooter, SiteHeader } from "@/components/shells";
@@ -8,7 +9,6 @@ import { ButtonLink, cx, inputClass, Notice } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { usd } from "@/lib/money";
-import { formatPhone } from "@/lib/phone";
 import { getAllSettings } from "@/lib/settings";
 
 export const metadata: Metadata = { title: "Earn with Loop" };
@@ -204,63 +204,72 @@ export default async function EarnPage() {
             {user?.partner ? (
               <Notice tone="ok">You&apos;ve already applied. We&apos;ll reply on WhatsApp.</Notice>
             ) : (
-              <ActionForm action={partnerApplyAction} className="flex flex-col gap-4">
-                <EarnField label="Your name or page name" id="displayName">
-                  <input
-                    id="displayName"
-                    name="displayName"
-                    required
-                    maxLength={80}
-                    defaultValue={user?.name ?? ""}
-                    className={inputClass}
+              <>
+                {user && (
+                  <SignedInAs
+                    name={user.name}
+                    phone={user.phone}
+                    next="/earn#apply"
+                    what="You'll apply with this account."
+                    className="mb-4"
                   />
-                  <FieldError name="displayName" />
-                </EarnField>
-                {user?.name && <input type="hidden" name="name" value={user.name} />}
-                <EarnField label="I want to" id="type">
-                  <select id="type" name="type" defaultValue="CREATOR" className={inputClass}>
-                    <option value="CREATOR">Share Loop with my audience</option>
-                    <option value="STORE_INTRODUCER">Introduce stores to Loop</option>
-                  </select>
-                  <FieldError name="type" />
-                </EarnField>
-                <EarnField label="Main link (Instagram, TikTok, website)" id="link">
-                  <input id="link" name="link" maxLength={200} className={inputClass} />
-                </EarnField>
-                <EarnField label="Audience size" id="audience">
-                  <select
-                    id="audience"
-                    name="audience"
-                    defaultValue="Under 5,000"
-                    className={inputClass}
-                  >
-                    {["Under 5,000", "5,000 to 20,000", "20,000 to 100,000", "Over 100,000"].map(
-                      (o) => (
-                        <option key={o}>{o}</option>
-                      ),
-                    )}
-                  </select>
-                </EarnField>
-                {user ? (
-                  <p className="text-muted text-sm">Applying as {formatPhone(user.phone)}</p>
-                ) : (
-                  <EarnField label="WhatsApp number" id="phone">
+                )}
+                <ActionForm action={partnerApplyAction} className="flex flex-col gap-4">
+                  <EarnField label="Your name or page name" id="displayName">
                     <input
-                      id="phone"
-                      name="phone"
-                      type="tel"
-                      inputMode="tel"
-                      autoComplete="tel"
-                      placeholder="+961"
+                      id="displayName"
+                      name="displayName"
+                      required
+                      maxLength={80}
+                      defaultValue={user?.name ?? ""}
                       className={inputClass}
                     />
-                    <FieldError name="phone" />
+                    <FieldError name="displayName" />
                   </EarnField>
-                )}
-                <SubmitButton full pendingText="Sending…">
-                  Apply
-                </SubmitButton>
-              </ActionForm>
+                  {user?.name && <input type="hidden" name="name" value={user.name} />}
+                  <EarnField label="I want to" id="type">
+                    <select id="type" name="type" defaultValue="CREATOR" className={inputClass}>
+                      <option value="CREATOR">Share Loop with my audience</option>
+                      <option value="STORE_INTRODUCER">Introduce stores to Loop</option>
+                    </select>
+                    <FieldError name="type" />
+                  </EarnField>
+                  <EarnField label="Main link (Instagram, TikTok, website)" id="link">
+                    <input id="link" name="link" maxLength={200} className={inputClass} />
+                  </EarnField>
+                  <EarnField label="Audience size" id="audience">
+                    <select
+                      id="audience"
+                      name="audience"
+                      defaultValue="Under 5,000"
+                      className={inputClass}
+                    >
+                      {["Under 5,000", "5,000 to 20,000", "20,000 to 100,000", "Over 100,000"].map(
+                        (o) => (
+                          <option key={o}>{o}</option>
+                        ),
+                      )}
+                    </select>
+                  </EarnField>
+                  {!user && (
+                    <EarnField label="WhatsApp number" id="phone">
+                      <input
+                        id="phone"
+                        name="phone"
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        placeholder="+961"
+                        className={inputClass}
+                      />
+                      <FieldError name="phone" />
+                    </EarnField>
+                  )}
+                  <SubmitButton full pendingText="Sending…">
+                    Apply
+                  </SubmitButton>
+                </ActionForm>
+              </>
             )}
           </div>
         </section>
