@@ -71,7 +71,7 @@ The generated client lives in `lib/generated/prisma/` and is not committed. `npm
 
 Railway project `accurate-comfort` (region Amsterdam), environment `production`, deploying branch `claude/sweet-hypatia-wn4l0c`:
 
-- `Loop`: the web app at <https://loop-production-bc51c502.up.railway.app>, with a volume at `/data` for store photos (`STORAGE_DIR=/data/uploads`). Build, start, pre-deploy (`npm run db:deploy`) and health check are set on the service itself.
+- `Loop`: the web app at <https://www.loopcard.me> (also <https://loop-production-bc51c502.up.railway.app>). The domain's DNS is at GoDaddy: `www` is a CNAME to Railway and `loopcard.me` forwards to `https://www.loopcard.me`. `APP_URL` is `https://www.loopcard.me`. The service has a volume at `/data` for store photos (`STORAGE_DIR=/data/uploads`). Build, start, pre-deploy (`npm run db:deploy`) and health check are set on the service itself.
 - `Postgres`: the database.
 - `cron`: runs `node scripts/call-job.mjs due` at minute 5 of every hour.
 
@@ -204,7 +204,7 @@ Still needing your accounts or real phones (milestone 10):
 - Replace the Bird API key that was shared in chat, then connect Loop's own WhatsApp number (`WHATSAPP_FROM`) and get the ten templates in `docs/whatsapp-templates.md` approved.
 - Postgres backups: Railway → Postgres → Backups (needs the Pro plan), and a backup of the `loop-volume` volume that holds store photos.
 - Privacy policy and terms (`/privacy`, `/terms`) reviewed by a lawyer: the current text is a draft.
-- Custom domain on the `Loop` service, then `APP_URL` and Bird's webhook URL updated.
+- Bird's webhook URL changed to `https://www.loopcard.me/api/whatsapp/webhook`.
 - The launch run-through on production with real phones: a store signs up, gets approved, tops up; a member joins through a partner link, claims, opts in; the store validates; the partner sees the earning after month end.
 
 ## Project layout
