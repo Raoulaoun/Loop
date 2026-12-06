@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PerkCard } from "@/components/perks";
-import { AppFrame } from "@/components/shells";
+import { Logo } from "@/components/logo";
+import { AccountMenu, AppFrame } from "@/components/shells";
 import { cx, Empty } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
-import { greeting } from "@/lib/time";
 import { categoriesWithPerks, listVisiblePerks, newThisWeek } from "@/lib/perks/queries";
 
 export const metadata: Metadata = { title: "Perks" };
@@ -18,18 +18,39 @@ export default async function PerksPage({ searchParams }: PageProps<"/perks">) {
   ]);
   const fresh = newThisWeek(perks);
   const firstName = user?.name?.split(" ")[0];
-  return (
-    <AppFrame>
-      <div className="flex flex-col gap-5 p-5">
-        <div>
-          <p className="text-muted text-sm">
-            {user?.member ? `${greeting()}, ${firstName}` : "Loop perks"}
-          </p>
-          <h1 className="text-2xl font-medium">What&apos;s on today</h1>
-          {fresh > 0 && <p className="text-emerald mt-1 text-sm">{fresh} new this week</p>}
+  const hero = (
+    <div className="bg-emerald px-6 pt-5 pb-7 text-white">
+      <div className="flex items-center justify-between gap-3">
+        <Link href={user?.member ? "/perks" : "/"} aria-label="Loop home">
+          <Logo tone="onEmerald" className="h-9 w-auto" />
+        </Link>
+        <div className="flex items-center gap-2">
+          {fresh > 0 && (
+            <span className="bg-lime text-ink rounded-lg px-2.5 py-1 text-[15px]">
+              {fresh} new this week
+            </span>
+          )}
+          {user ? (
+            <span className="text-ink rounded-xl bg-white">
+              <AccountMenu user={user} />
+            </span>
+          ) : (
+            <Link href="/signin" className="text-[15px] text-white no-underline hover:text-white">
+              Sign in
+            </Link>
+          )}
         </div>
+      </div>
+      <h1 className="mt-6 text-[30px] leading-tight font-medium">
+        {user?.member ? `Hi ${firstName}, you're in the Loop.` : "Perks at Lebanese stores."}
+      </h1>
+    </div>
+  );
+  return (
+    <AppFrame header={hero} tint>
+      <div className="flex flex-col gap-4 px-6 py-5">
         {categories.length > 1 && (
-          <nav className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1" aria-label="Categories">
+          <nav className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1" aria-label="Categories">
             {[{ id: "", name: "All" }, ...categories].map((cat) => {
               const active = (c ?? "") === cat.id;
               return (
@@ -38,7 +59,7 @@ export default async function PerksPage({ searchParams }: PageProps<"/perks">) {
                   href={cat.id ? `/perks?c=${cat.id}` : "/perks"}
                   aria-current={active ? "page" : undefined}
                   className={cx(
-                    "flex min-h-10 shrink-0 items-center rounded-full border px-4 text-sm no-underline",
+                    "flex min-h-11 shrink-0 items-center rounded-full border px-4 text-[15px] no-underline",
                     active
                       ? "border-emerald bg-emerald text-white hover:text-white"
                       : "border-mint-edge text-ink hover:text-emerald bg-white",

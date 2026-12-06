@@ -18,7 +18,10 @@ const MEMBER_PHONE = `+9996${stamp}`;
 async function enterCode(page: Page) {
   const code = (await page.locator("strong.tracking-widest").textContent())!.trim();
   await page.fill("#code", code);
-  await page.click('button:has-text("Continue")');
+  await page
+    .locator("form", { has: page.locator("#code") })
+    .locator("button[type=submit]")
+    .click();
 }
 
 async function signIn(browser: Browser, phone: string) {
@@ -27,7 +30,7 @@ async function signIn(browser: Browser, phone: string) {
   ).newPage();
   await page.goto("/signin");
   await page.fill("#phone", phone);
-  await page.click('button:has-text("Send me a code")');
+  await page.click('button:has-text("Send my code")');
   await page.waitForURL("**/signin/verify");
   await enterCode(page);
   await page.waitForLoadState("networkidle");
@@ -54,7 +57,7 @@ test("launch run-through", async ({ browser }) => {
   await store.selectOption("#categoryId", fashion!);
   await store.click("text=Online store");
   await store.check("input[name=terms]");
-  await store.click('button:has-text("Send me a code")');
+  await store.click('button:has-text("Send my code")');
   await store.waitForURL("**/store/signup/verify");
   await enterCode(store);
   await store.waitForURL("**/store/setup");
@@ -69,11 +72,11 @@ test("launch run-through", async ({ browser }) => {
   })
     .png()
     .toBuffer();
-  await store
+  const logoForm = store.locator("form", { has: store.locator("input[name=kind][value=LOGO]") });
+  await logoForm
     .locator("input[type=file]")
-    .first()
     .setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: logo });
-  await store.locator('button:has-text("Upload")').first().click();
+  await logoForm.locator('button:has-text("Upload")').click();
   await expect(store.getByText("Uploaded.")).toBeVisible();
 
   await store.goto("/store/perks?new=1");
@@ -129,14 +132,14 @@ test("launch run-through", async ({ browser }) => {
   await member.fill("#name", "Lea Run");
   await member.fill("#phone", MEMBER_PHONE);
   await member.check("input[name=consent]");
-  await member.click('button:has-text("Send me a code")');
+  await member.click('button:has-text("Send my code")');
   await member.waitForURL("**/join/verify");
   await enterCode(member);
   await member.waitForURL(`**${storeHref}`);
   await member.locator("input[name=optIn]").first().check();
   await member.locator('button:has-text("Claim")').first().click();
   await member.waitForURL("**/me/claimed/**");
-  const code = (await member.locator("p.font-mono").first().textContent())!.trim();
+  const code = (await member.locator("[data-code]").first().textContent())!.trim();
   expect(code).toMatch(/^LOOP-/);
 
   // 5 · The store sees the lead and validates the code.
@@ -160,9 +163,9 @@ test("launch run-through", async ({ browser }) => {
   const partner = await signIn(browser, PARTNER);
   watch(partner);
   await partner.goto("/partner");
-  const row = partner.locator("tr", { hasText: formatMonthKey(earnings.month) }).first();
-  await expect(row).toBeVisible();
-  await expect(row.locator("td").nth(2)).not.toHaveText("$0.00");
+  const row = partner.locator(`li[data-month="${earnings.month}"]`);
+  await expect(row).toContainText(formatMonthKey(earnings.month));
+  await expect(row.locator("[data-share]")).not.toHaveText("$0.00");
 
   expect(errors).toEqual([]);
 });

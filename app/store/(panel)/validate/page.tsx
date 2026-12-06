@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { validateAction } from "@/app/actions/store";
 import { ActionForm, FieldError, SubmitButton } from "@/components/forms";
-import { Card, Empty, Field, Input, PageTitle, SectionTitle } from "@/components/ui";
+import { Field, Input } from "@/components/ui";
 import { requireStore } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { usd } from "@/lib/money";
 import { perkTitle } from "@/lib/perks/format";
 import { shortName } from "@/lib/stores/leads";
-import { formatDateTime } from "@/lib/time";
+import { formatDate } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Validate a code" };
 
@@ -20,19 +20,18 @@ export default async function ValidatePage() {
     orderBy: { usedAt: "desc" },
     take: 10,
   });
+  const now = new Date();
+  const when = (d: Date | null) => {
+    if (!d) return "";
+    const days = Math.floor((startOfDay(now) - startOfDay(d)) / 86_400_000);
+    return days === 0 ? "today" : days === 1 ? "yesterday" : formatDate(d, now);
+  };
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
-      <PageTitle
-        title="Validate a code"
-        sub="Check the member's Loop code before you give the discount."
-      />
-      <Card>
+      <h1 className="text-[28px] leading-tight font-medium">Validate a code</h1>
+      <div className="sm:border-mint-line -mt-2 sm:rounded-2xl sm:border sm:bg-white sm:p-6">
         <ActionForm action={validateAction} resetOnSuccess className="flex flex-col gap-4">
-          <Field
-            label="Code"
-            htmlFor="code"
-            hint="Looks like LOOP-7K2M. Upper or lower case both work."
-          >
+          <Field label="Member's code" htmlFor="code">
             <Input
               id="code"
               name="code"
@@ -40,46 +39,50 @@ export default async function ValidatePage() {
               autoCapitalize="characters"
               autoComplete="off"
               spellCheck={false}
-              placeholder="LOOP-"
-              className="h-14 text-center font-mono text-2xl tracking-[0.2em] uppercase"
+              placeholder="LOOP-7K2M"
+              className="h-14 text-[20px] tracking-[0.08em] uppercase placeholder:tracking-[0.08em]"
               maxLength={12}
             />
             <FieldError name="code" />
           </Field>
-          <Field
-            label="Order total before discount ($)"
-            htmlFor="total"
-            optional
-            hint="Helps you see the sales Loop brings."
-          >
-            <Input id="total" name="total" inputMode="decimal" placeholder="45.00" />
+          <Field label="Order total (before discount)" htmlFor="total">
+            <div className="relative">
+              <span className="text-muted pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-[18px]">
+                $
+              </span>
+              <Input
+                id="total"
+                name="total"
+                inputMode="decimal"
+                placeholder="0.00"
+                className="h-14 pl-9 text-[18px]"
+              />
+            </div>
             <FieldError name="total" />
           </Field>
           <SubmitButton full size="lg" pendingText="Checking…">
             Validate
           </SubmitButton>
         </ActionForm>
-      </Card>
-      <section className="flex flex-col gap-3">
-        <SectionTitle>Recently used</SectionTitle>
+      </div>
+      <section className="flex flex-col">
+        <h2 className="text-lg font-medium">Recent</h2>
         {recent.length === 0 ? (
-          <Empty>Codes you validate show here.</Empty>
+          <p className="text-muted mt-2 text-[15px]">Codes you validate show here.</p>
         ) : (
-          <ul className="divide-mint-line border-mint-line flex flex-col divide-y rounded-2xl border bg-white">
+          <ul className="divide-mint-line mt-2 flex flex-col divide-y">
             {recent.map((c) => (
-              <li key={c.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-                <div>
-                  <p className="font-mono font-medium">{c.code}</p>
-                  <p className="text-muted">
-                    {shortName(c.member.user.name)} · {perkTitle(c.perk)}
+              <li key={c.id} className="flex items-center justify-between gap-3 py-3.5">
+                <div className="min-w-0">
+                  <p className="text-[16px] tracking-[0.04em]">{c.code}</p>
+                  <p className="text-muted truncate text-[13px]">
+                    {shortName(c.member.user.name)} • {perkTitle(c.perk)}
                   </p>
                 </div>
-                <div className="text-muted text-right">
-                  {c.orderTotalCents ? (
-                    <p className="text-ink font-medium">{usd(c.orderTotalCents)}</p>
-                  ) : null}
-                  <p>{c.usedAt ? formatDateTime(c.usedAt) : ""}</p>
-                </div>
+                <p className="text-muted shrink-0 text-[15px]">
+                  {c.orderTotalCents ? `${usd(c.orderTotalCents, { compact: true })} • ` : ""}
+                  {when(c.usedAt)}
+                </p>
               </li>
             ))}
           </ul>
@@ -88,3 +91,11 @@ export default async function ValidatePage() {
     </div>
   );
 }
+
+const startOfDay = (d: Date) => {
+  const [y, m, day] = d
+    .toLocaleDateString("en-CA", { timeZone: "Asia/Beirut" })
+    .split("-")
+    .map(Number);
+  return Date.UTC(y, m - 1, day);
+};

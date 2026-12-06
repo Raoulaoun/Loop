@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { storeSignupAction } from "@/app/actions/auth";
-import { AuthShell, PhoneInput } from "@/components/auth";
+import { AuthShell, PhoneInput, StepLabel } from "@/components/auth";
 import { ActionForm, FieldError, SubmitButton } from "@/components/forms";
 import { Checkbox, Field, Input, Notice, Pills, Select } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
@@ -24,9 +24,23 @@ export default async function StoreSignupPage({ searchParams }: PageProps<"/stor
   const owned = user?.stores.filter((s) => s.role === "STORE_OWNER") ?? [];
 
   return (
-    <AuthShell wide>
-      <p className="text-emerald text-sm font-medium">Step 1 of 2</p>
-      <h1 className="mt-1 text-2xl font-medium">Create your store account</h1>
+    <AuthShell
+      back="/for-stores"
+      photo={{
+        src: "/images/store-owner.jpg",
+        position: "65% center",
+        caption: (
+          <>
+            <p className="text-lg font-medium">New customers who asked to hear from you.</p>
+            <p className="text-mint-soft mt-1 text-sm">
+              Free to list. No commission on your sales. Pay only for opted-in leads.
+            </p>
+          </>
+        ),
+      }}
+    >
+      <StepLabel>Step 1 of 2</StepLabel>
+      <h1 className="mt-1 text-[28px] leading-tight font-medium">Create your store account</h1>
       <p className="text-muted mt-2 mb-6 text-[15px]">
         Free to list. You only pay for leads, from a prepaid balance.
       </p>
@@ -125,7 +139,7 @@ export default async function StoreSignupPage({ searchParams }: PageProps<"/stor
         />
         <FieldError name="terms" />
         <SubmitButton full pendingText="Working…">
-          {user ? "Create store" : "Send me a code"}
+          {user ? "Create store" : "Send my code"}
         </SubmitButton>
       </ActionForm>
       {!user && (

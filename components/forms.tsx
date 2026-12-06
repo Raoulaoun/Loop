@@ -134,18 +134,22 @@ export function ShareButton({
   url,
   label = "Share",
   className,
+  ariaLabel,
 }: {
   text: string;
-  url: string;
-  label?: string;
+  url?: string;
+  label?: ReactNode;
   className?: string;
+  ariaLabel?: string;
 }) {
   const [done, setDone] = useState(false);
   return (
     <button
       type="button"
       className={className ?? buttonClass("lime", "sm")}
+      aria-label={ariaLabel}
       onClick={async () => {
+        url ??= window.location.href;
         if (navigator.share) {
           await navigator.share({ text, url }).catch(() => {});
         } else {

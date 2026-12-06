@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { alertsAction, updateProfileAction, withdrawConsentAction } from "@/app/actions/member";
 import { signOutAction } from "@/app/actions/auth";
-import { ActionForm, CopyButton, FieldError, ShareButton, SubmitButton } from "@/components/forms";
+import { ActionForm, FieldError, ShareButton, SubmitButton } from "@/components/forms";
 import { Logo } from "@/components/logo";
-import { AppFrame } from "@/components/shells";
-import { Chip, Empty, Field, Input, Select } from "@/components/ui";
+import { AccountMenu, AppFrame } from "@/components/shells";
+import { buttonClass, Chip, Empty, Field, Input, Select } from "@/components/ui";
 import { requireMember } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { perkTitle } from "@/lib/perks/format";
+import { perkBadge } from "@/lib/perks/format";
 import { formatPhone } from "@/lib/phone";
 import { qrSvg } from "@/lib/qr";
 import { formatDate } from "@/lib/time";
@@ -44,61 +44,66 @@ export default async function MyLoopPage() {
   const alertsOn = consents.some((c) => c.scope === "WHATSAPP_ALERTS");
   const ready = claims.filter((c) => c.status === "ISSUED" && c.expiresAt > now);
 
+  const daysLeft = (d: Date) => Math.max(1, Math.ceil((d.getTime() - now.getTime()) / 86_400_000));
+
   return (
-    <AppFrame>
-      <div className="flex flex-col gap-6 p-5">
+    <AppFrame header={false} tint>
+      <div className="flex flex-col gap-5 px-6 pt-7 pb-8">
+        <div className="flex items-center justify-between">
+          <h1 className="text-[30px] font-medium">My Loop</h1>
+          <AccountMenu user={user} />
+        </div>
+
         {/* Member card */}
-        <section
-          className="bg-ink flex items-stretch justify-between gap-4 rounded-3xl p-5 text-white"
-          aria-label="Member card"
-        >
-          <div className="flex flex-col justify-between gap-6">
-            <Logo tone="onInk" className="h-8 w-auto self-start" />
-            <div>
-              <p className="text-mint-soft text-xs">Member</p>
-              <p className="text-xl font-medium">{user.name}</p>
-              <p className="text-lime mt-1 font-mono text-sm tracking-widest">{member.memberNo}</p>
+        <section aria-label="Member card">
+          <div className="bg-ink flex items-center justify-between gap-4 rounded-[22px] p-5 text-white">
+            <div className="flex min-w-0 flex-col gap-5">
+              <Logo tone="onInk" className="h-11 w-auto self-start" />
+              <div className="min-w-0">
+                <p className="truncate text-xl font-medium">{user.name}</p>
+                <p className="text-mint-soft mt-0.5 text-[15px] tracking-[0.12em]">
+                  LP • {member.memberNo}
+                </p>
+              </div>
             </div>
+            <div
+              className="size-[104px] shrink-0 rounded-xl bg-white p-2"
+              dangerouslySetInnerHTML={{ __html: qr }}
+            />
           </div>
-          <div
-            className="size-28 shrink-0 self-center rounded-xl bg-white p-2"
-            dangerouslySetInnerHTML={{ __html: qr }}
-          />
+          <p className="text-muted mt-3 text-center text-[15px]">Show this card in partner shops</p>
         </section>
 
         {/* Codes */}
         <section className="flex flex-col gap-3">
           <div className="flex items-baseline justify-between">
-            <h2 className="text-lg font-medium">My codes</h2>
-            <span className="text-muted text-sm">{ready.length} ready</span>
+            <h2 className="text-xl font-medium">My codes</h2>
+            {ready.length > 0 && <span className="text-muted text-sm">{ready.length} ready</span>}
           </div>
           {claims.length === 0 ? (
             <Empty>
               No codes yet. <Link href="/perks">Find a perk</Link>
             </Empty>
           ) : (
-            <ul className="divide-mint-line border-mint-line flex flex-col divide-y rounded-2xl border">
+            <ul className="flex flex-col gap-3">
               {claims.map((c) => {
-                const st =
-                  c.status === "ISSUED" && c.expiresAt <= now ? STATUS.EXPIRED : STATUS[c.status];
+                const live = c.status === "ISSUED" && c.expiresAt > now;
+                const st = c.status === "ISSUED" && !live ? STATUS.EXPIRED : STATUS[c.status];
                 return (
                   <li key={c.id}>
                     <Link
                       href={`/me/claimed/${c.code}`}
-                      className="text-ink hover:bg-panel hover:text-ink flex items-center justify-between gap-3 p-4 no-underline"
+                      className="border-mint-line text-ink hover:border-emerald hover:text-ink flex items-center justify-between gap-3 rounded-2xl border bg-white px-4 py-3.5 no-underline"
                     >
                       <div className="min-w-0">
-                        <p className="truncate font-medium">{c.store.name}</p>
-                        <p className="text-muted truncate text-sm">
-                          {perkTitle(c.perk)} · <span className="font-mono">{c.code}</span>
+                        <p className="truncate text-[16px] font-medium">
+                          {c.store.name} • {perkBadge(c.perk)}
                         </p>
-                        {c.status === "ISSUED" && c.expiresAt > now && (
-                          <p className="text-muted text-xs">
-                            Valid until {formatDate(c.expiresAt, now)}
-                          </p>
-                        )}
+                        <p className="text-muted mt-0.5 text-[15px] tracking-[0.08em]">{c.code}</p>
                       </div>
-                      <Chip tone={st.tone}>{st.label}</Chip>
+                      <Chip tone={st.tone}>
+                        {live ? `Expires in ${daysLeft(c.expiresAt)} days` : st.label}
+                      </Chip>
                     </Link>
                   </li>
                 );
@@ -108,26 +113,39 @@ export default async function MyLoopPage() {
         </section>
 
         {/* Invite */}
-        <section className="bg-mint flex flex-col gap-3 rounded-2xl p-5">
-          <h2 className="text-lg font-medium">Invite friends</h2>
-          <p className="text-muted text-[15px]">
-            Share your code. Friends who join with it are counted here.
-          </p>
-          <div className="flex items-center justify-between gap-3 rounded-xl bg-white px-4 py-3">
-            <span className="font-mono text-lg tracking-wider">{member.inviteCode}</span>
-            <CopyButton text={member.inviteCode} />
+        <section className="bg-ink flex items-center justify-between gap-3 rounded-2xl p-4 text-white">
+          <div className="min-w-0">
+            <p className="text-[16px] font-medium">Invite friends to Loop</p>
+            <p className="text-lime mt-1 text-[15px]">Your code: {member.inviteCode}</p>
+            {referrals > 0 && (
+              <p className="text-mint-soft mt-1 text-xs">
+                {referrals} {referrals === 1 ? "friend has" : "friends have"} joined
+              </p>
+            )}
           </div>
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm">
-              <strong>{referrals}</strong> {referrals === 1 ? "friend has" : "friends have"} joined
-            </p>
-            <ShareButton
-              text={`Join me on Loop for free perks across Lebanon. My code: ${member.inviteCode}`}
-              url={inviteUrl}
-            />
-          </div>
-          <p className="text-muted text-xs">
-            Referral rewards are announced on WhatsApp. Your invites already count.
+          <ShareButton
+            text={`Join me on Loop for free perks across Lebanon. My code: ${member.inviteCode}`}
+            url={inviteUrl}
+            className={buttonClass("lime", "md")}
+          />
+        </section>
+
+        <section className="bg-mint flex items-start gap-3 rounded-2xl p-4 text-[15px]">
+          <svg
+            viewBox="0 0 24 24"
+            className="text-emerald mt-0.5 size-6 shrink-0"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            aria-hidden
+          >
+            <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />
+            <path d="M9 8h6M9 12h6" />
+          </svg>
+          <p>
+            <strong className="font-medium">Used a code?</strong> Send your receipt on WhatsApp to
+            enter this month&apos;s giveaway.
           </p>
         </section>
 
@@ -140,7 +158,7 @@ export default async function MyLoopPage() {
               here.
             </p>
           ) : (
-            <ul className="divide-mint-line border-mint-line flex flex-col divide-y rounded-2xl border">
+            <ul className="divide-mint-line border-mint-line flex flex-col divide-y rounded-2xl border bg-white">
               {storeConsents.map((c) => (
                 <li key={c.id} className="flex items-center justify-between gap-3 p-4">
                   <div>
@@ -159,7 +177,7 @@ export default async function MyLoopPage() {
           )}
           <ActionForm
             action={alertsAction}
-            className="border-mint-line flex items-center justify-between gap-3 rounded-2xl border p-4"
+            className="border-mint-line flex items-center justify-between gap-3 rounded-2xl border bg-white p-4"
           >
             <div>
               <p className="font-medium">New perks on WhatsApp</p>
@@ -173,7 +191,7 @@ export default async function MyLoopPage() {
         </section>
 
         {/* Profile */}
-        <details className="border-mint-line rounded-2xl border p-4">
+        <details className="border-mint-line rounded-2xl border bg-white p-4">
           <summary className="cursor-pointer font-medium">My details</summary>
           <ActionForm action={updateProfileAction} className="mt-4 flex flex-col gap-4">
             <p className="text-muted text-sm">WhatsApp: {formatPhone(user.phone)}</p>

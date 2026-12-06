@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { joinAction } from "@/app/actions/auth";
-import { AuthShell, PhoneInput } from "@/components/auth";
+import { AuthShell, PhoneInput, StepLabel } from "@/components/auth";
 import { ActionForm, FieldError, SubmitButton } from "@/components/forms";
-import { Checkbox, Field, Input, Notice } from "@/components/ui";
+import { Field, Input, Notice } from "@/components/ui";
 import { describeCode } from "@/lib/attribution/lookup";
 import { getCurrentUser } from "@/lib/auth";
 import { formatPhone } from "@/lib/phone";
@@ -22,10 +22,11 @@ export default async function JoinPage({ searchParams }: PageProps<"/join">) {
   const invitedBy = await describeCode(linkCode);
 
   return (
-    <AuthShell>
-      <h1 className="text-2xl font-medium">Get in the Loop</h1>
-      <p className="text-muted mt-2 mb-6 text-[15px]">
-        Free. Perks at stores across Lebanon, codes on WhatsApp.
+    <AuthShell back={next ?? "/"}>
+      <StepLabel>Step 1 of 2</StepLabel>
+      <h1 className="mt-1 text-[28px] leading-tight font-medium">Get in the Loop</h1>
+      <p className="text-muted mt-2 mb-6 text-[16px]">
+        Free, takes a minute. We&apos;ll send a code to your WhatsApp.
       </p>
       {invitedBy && (
         <Notice tone="ok" className="mb-5">
@@ -33,11 +34,12 @@ export default async function JoinPage({ searchParams }: PageProps<"/join">) {
         </Notice>
       )}
       <ActionForm action={joinAction} className="flex flex-col gap-4">
-        <Field label="Your name" htmlFor="name">
+        <Field label="Full name" htmlFor="name">
           <Input
             id="name"
             name="name"
-            autoComplete="given-name"
+            autoComplete="name"
+            placeholder="Maya Khoury"
             defaultValue={user?.name ?? ""}
             required
             maxLength={80}
@@ -58,32 +60,55 @@ export default async function JoinPage({ searchParams }: PageProps<"/join">) {
               name="invite"
               autoCapitalize="characters"
               maxLength={20}
-              placeholder="e.g. MAYA24"
+              placeholder="FROM A FRIEND OR CREATOR"
+              className="uppercase placeholder:normal-case placeholder:uppercase"
             />
           </Field>
         )}
         {next && <input type="hidden" name="next" value={next} />}
-        <div className="bg-panel flex flex-col gap-3 rounded-xl p-4">
-          <Checkbox name="consent" label={LOOP_GENERAL_WORDING.text} required />
-          <FieldError name="consent" />
-          <Checkbox
-            name="alerts"
-            label={WHATSAPP_ALERTS_WORDING.text}
-            hint="Optional. You can stop any time."
+        <div className="mt-1 flex flex-col gap-4">
+          <ConsentBox
+            name="consent"
+            required
+            label={
+              <>
+                {LOOP_GENERAL_WORDING.text}{" "}
+                <Link href="/privacy" className="underline underline-offset-2">
+                  Privacy
+                </Link>
+              </>
+            }
           />
+          <FieldError name="consent" />
+          <ConsentBox name="alerts" label={WHATSAPP_ALERTS_WORDING.text.replace(/\.$/, "")} />
         </div>
-        <SubmitButton full pendingText="Working…">
-          {user ? "Join Loop" : "Send me a code"}
-        </SubmitButton>
-        <p className="text-muted text-center text-[13px]">
-          By joining you accept the <Link href="/terms">terms</Link> and{" "}
-          <Link href="/privacy">privacy policy</Link>.
-        </p>
+        <div className="mt-6">
+          <SubmitButton full pendingText="Working…">
+            {user ? "Join Loop" : "Send my code"}
+          </SubmitButton>
+          <p className="text-muted mt-3 text-center text-[14px]">
+            We never share your number with a store unless you choose it.
+          </p>
+        </div>
       </ActionForm>
       <p className="text-muted mt-6 text-center text-sm">
         Already a member?{" "}
         <Link href={next ? `/signin?next=${encodeURIComponent(next)}` : "/signin"}>Sign in</Link>
+        {" • "}
+        <Link href="/terms">Terms</Link>
       </p>
     </AuthShell>
+  );
+}
+
+function ConsentBox({
+  label,
+  ...props
+}: React.ComponentProps<"input"> & { label: React.ReactNode }) {
+  return (
+    <label className="text-muted flex items-start gap-3 text-[15px] leading-snug">
+      <input type="checkbox" {...props} className="accent-emerald mt-0.5 size-[22px] shrink-0" />
+      <span>{label}</span>
+    </label>
   );
 }

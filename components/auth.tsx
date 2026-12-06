@@ -5,26 +5,78 @@ import { formatPhone } from "@/lib/phone";
 import type { Pending } from "@/lib/pending";
 import { ActionForm, FieldError, SubmitButton } from "./forms";
 import { Logo } from "./logo";
-import { Input, Notice } from "./ui";
+import { OtpInput, ResendButton } from "./otp";
+import { cx, Input, Notice } from "./ui";
 
-/** Centred card on mint for sign-in, join and verify (canvas boards 2 and 3). */
-export function AuthShell({ children, wide }: { children: ReactNode; wide?: boolean }) {
+/**
+ * Sign-in, join and verify (boards 2 and 3). On a phone the screen is plain white with a
+ * back arrow; on wider screens the form sits in a card on mint, beside a photo when given.
+ */
+export function AuthShell({
+  children,
+  wide,
+  back = "/",
+  photo,
+}: {
+  children: ReactNode;
+  wide?: boolean;
+  back?: string;
+  photo?: { src: string; position?: string; caption?: ReactNode };
+}) {
   return (
-    <div className="bg-mint flex min-h-full flex-1 flex-col">
-      <header className="mx-auto flex h-16 w-full max-w-6xl items-center px-5">
-        <Link href="/" aria-label="Loop home">
-          <Logo className="h-8 w-auto" />
+    <div className="sm:bg-mint flex min-h-full flex-1 flex-col bg-white">
+      <header className="mx-auto flex h-16 w-full max-w-6xl items-center px-4 sm:px-5">
+        <Link href={back} aria-label="Back" className="text-ink -ml-1 p-2 sm:hidden">
+          <svg
+            viewBox="0 0 24 24"
+            className="size-6"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+        </Link>
+        <Link href="/" aria-label="Loop home" className="hidden sm:block">
+          <Logo className="h-9 w-auto" />
         </Link>
       </header>
-      <main className="flex flex-1 items-start justify-center px-4 pt-4 pb-16 sm:pt-10">
+      <main className="flex flex-1 items-start justify-center px-0 pb-10 sm:px-4 sm:pt-6 sm:pb-16">
         <div
-          className={`w-full ${wide ? "max-w-xl" : "max-w-md"} border-mint-line rounded-3xl border bg-white p-6 sm:p-8`}
+          className={cx(
+            "sm:border-mint-line flex w-full overflow-hidden sm:rounded-[28px] sm:border sm:bg-white",
+            photo ? "max-w-5xl" : wide ? "max-w-xl" : "max-w-md",
+          )}
         >
-          {children}
+          {photo && (
+            <div className="relative hidden w-[46%] shrink-0 lg:block">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={photo.src}
+                alt=""
+                className="absolute inset-0 h-full w-full object-cover"
+                style={photo.position ? { objectPosition: photo.position } : undefined}
+              />
+              {photo.caption && (
+                <div className="bg-ink/85 absolute inset-x-5 bottom-5 rounded-2xl p-5 text-white backdrop-blur">
+                  {photo.caption}
+                </div>
+              )}
+            </div>
+          )}
+          <div className="min-w-0 flex-1 px-6 pt-2 sm:p-8">{children}</div>
         </div>
       </main>
     </div>
   );
+}
+
+/** "Step 1 of 2" above an auth title. */
+export function StepLabel({ children }: { children: ReactNode }) {
+  return <p className="text-emerald text-[15px]">{children}</p>;
 }
 
 /** WhatsApp number field: +961 shown in front, other countries typed with "+". */
@@ -42,8 +94,8 @@ export function PhoneInput({
       <label htmlFor={name} className="text-sm font-medium">
         WhatsApp number
       </label>
-      <div className="flex">
-        <span className="border-mint-edge bg-panel text-muted flex h-12 items-center rounded-l-xl border border-r-0 px-3 text-[15px]">
+      <div className="flex gap-2">
+        <span className="border-mint-edge bg-panel text-ink flex h-12 items-center rounded-xl border px-3.5 text-[16px]">
           +961
         </span>
         <Input
@@ -55,63 +107,70 @@ export function PhoneInput({
           placeholder="71 234 567"
           defaultValue={defaultValue}
           autoFocus={autoFocus}
-          className="rounded-l-none"
           required
         />
       </div>
-      <p className="text-muted text-[13px]">Another country? Start with + and the country code.</p>
+      <p className="sr-only">Another country? Start with + and the country code.</p>
       <FieldError name={name} />
     </div>
   );
 }
 
+const CONFIRM_LABEL = {
+  join: "Confirm and see perks",
+  signin: "Continue",
+  store: "Continue",
+  partner: "Continue",
+} as const;
+
 /** Board 3 · Verify number. */
 export function VerifyStep({ pending, back }: { pending: Pending; back: string }) {
   return (
-    <div className="flex flex-col gap-5">
-      <div>
-        <h1 className="text-2xl font-medium">Check your WhatsApp</h1>
-        <p className="text-muted mt-2 text-[15px]">
-          We sent a 6-digit code to{" "}
-          <span className="text-ink font-medium">{formatPhone(pending.phone)}</span>. It expires in
-          10 minutes.
-        </p>
-      </div>
+    <div className="flex min-h-[calc(100dvh-7rem)] flex-col sm:min-h-0">
+      <StepLabel>Step 2 of 2</StepLabel>
+      <h1 className="mt-1 text-[28px] leading-tight font-medium">Check your WhatsApp</h1>
+      <p className="text-muted mt-2 text-[16px]">
+        We sent a 6-digit code to {formatPhone(pending.phone)}.{" "}
+        <Link href={back} className="underline underline-offset-2">
+          Change
+        </Link>
+      </p>
       {pending.devCode && (
-        <Notice tone="warn">
+        <Notice tone="warn" className="mt-4">
           Test mode: no WhatsApp message was sent. Your code is{" "}
           <strong className="tracking-widest">{pending.devCode}</strong>.
         </Notice>
       )}
-      <ActionForm action={verifyAction} className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1.5">
+      <ActionForm action={verifyAction} className="mt-6 flex flex-1 flex-col gap-4">
+        <div className="flex flex-col gap-2">
           <label htmlFor="code" className="text-sm font-medium">
             Code
           </label>
-          <Input
-            id="code"
-            name="code"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            pattern="[0-9]*"
-            maxLength={6}
-            autoFocus
-            className="text-center text-2xl tracking-[0.5em]"
-            required
-          />
+          <OtpInput />
+          <FieldError name="code" />
         </div>
-        <SubmitButton full pendingText="Checking…">
-          Continue
-        </SubmitButton>
+        <ResendButton action={resendAction} />
+        <div className="bg-panel text-muted flex items-start gap-3 rounded-2xl p-4 text-[15px]">
+          <svg
+            viewBox="0 0 24 24"
+            className="text-emerald mt-0.5 size-5 shrink-0"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            aria-hidden
+          >
+            <rect x="5" y="11" width="14" height="10" rx="2" />
+            <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+          </svg>
+          This keeps Loop real: one member per number, so stores trust our perks.
+        </div>
+        <div className="mt-auto pt-6">
+          <SubmitButton full pendingText="Checking…">
+            {CONFIRM_LABEL[pending.purpose]}
+          </SubmitButton>
+        </div>
       </ActionForm>
-      <div className="flex items-center justify-between text-sm">
-        <Link href={back}>Change number</Link>
-        <ActionForm action={resendAction} className="flex flex-col items-end">
-          <button type="submit" className="text-emerald underline underline-offset-2">
-            Send a new code
-          </button>
-        </ActionForm>
-      </div>
     </div>
   );
 }
