@@ -188,7 +188,7 @@ export async function partnerApplyAction(_: FormState, form: FormData): Promise<
   return attempt(async () => {
     const d = parseForm(
       z.object({
-        name: z.string().trim().min(1, "Add your name.").max(80),
+        name: z.string().trim().max(80).optional(),
         phone: z.string().optional(),
         type: z.enum(["CREATOR", "STORE_INTRODUCER"], {
           message: "Pick how you'd work with Loop.",
@@ -200,7 +200,7 @@ export async function partnerApplyAction(_: FormState, form: FormData): Promise<
       form,
     );
     const partner = {
-      name: d.name,
+      name: d.name || d.displayName,
       type: d.type,
       displayName: d.displayName,
       link: d.link || undefined,

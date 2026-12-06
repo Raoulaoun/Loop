@@ -62,7 +62,7 @@ export default async function StoreSignupPage({ searchParams }: PageProps<"/stor
             WhatsApp: <span className="text-ink font-medium">{formatPhone(user.phone)}</span>
           </p>
         ) : (
-          <PhoneInput />
+          <PhoneInput defaultValue={one(sp.phone)} />
         )}
         <Field label="Email for invoices" htmlFor="email" optional>
           <Input
@@ -92,7 +92,13 @@ export default async function StoreSignupPage({ searchParams }: PageProps<"/stor
           <FieldError name="sellType" />
         </Field>
         <Field label="Website or Instagram" htmlFor="link" optional>
-          <Input id="link" name="link" placeholder="yourstore.com or @yourstore" maxLength={200} />
+          <Input
+            id="link"
+            name="link"
+            placeholder="yourstore.com or @yourstore"
+            defaultValue={one(sp.link)}
+            maxLength={200}
+          />
         </Field>
         <Field
           label="Introduced by"

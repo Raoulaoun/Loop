@@ -6,12 +6,12 @@ import { Logo } from "./logo";
 import { SideLink, TabLink } from "./nav-link";
 import { buttonClass, cx, StoreStatusChip } from "./ui";
 
-export async function SiteHeader({
-  variant = "members",
-}: {
-  variant?: "members" | "stores" | "earn";
-}) {
+type SiteVariant = "members" | "stores" | "earn";
+
+/** Public site header from the Claude Design pages: white (members, earn) or ink (stores). */
+export async function SiteHeader({ variant = "members" }: { variant?: SiteVariant }) {
   const user = await getCurrentUser();
+  const dark = variant === "stores";
   const links =
     variant === "members"
       ? [
@@ -19,81 +19,104 @@ export async function SiteHeader({
           { href: "/perks", label: "Perks" },
           { href: "/for-stores", label: "For stores" },
         ]
-      : [
-          { href: "/", label: "For members" },
-          variant === "stores"
-            ? { href: "/earn", label: "Earn with Loop" }
-            : { href: "/for-stores", label: "For stores" },
-        ];
+      : variant === "stores"
+        ? [
+            { href: "/", label: "For members" },
+            { href: "/for-stores#pricing", label: "Pricing" },
+          ]
+        : [
+            { href: "/", label: "For members" },
+            { href: "/for-stores", label: "For stores" },
+          ];
+  const signIn = variant === "members" ? "Sign in" : "Partner sign in";
+  const cta =
+    variant === "members"
+      ? user?.member
+        ? null
+        : { href: "/join", label: "Get in the Loop" }
+      : {
+          href: variant === "stores" ? "/for-stores#apply" : "/earn#apply",
+          label: "Become a partner",
+        };
+  const linkCls = dark
+    ? "text-mint hover:text-white no-underline"
+    : "text-ink hover:text-emerald no-underline";
   return (
-    <header className="border-mint-line sticky top-0 z-20 border-b bg-white/95 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
+    <header
+      className={cx(
+        "sticky top-0 z-20 border-b",
+        dark ? "bg-ink border-white/10" : "border-mint-line bg-white/95 backdrop-blur",
+      )}
+    >
+      <div className="mx-auto flex h-[76px] max-w-[1240px] items-center justify-between gap-4 px-5">
         <Link href="/" aria-label="Loop home" className="shrink-0">
-          <Logo className="h-8 w-auto" />
+          <Logo tone={dark ? "onInk" : "onWhite"} className="h-[42px] w-auto" />
         </Link>
-        <nav className="hidden items-center gap-6 text-[15px] md:flex" aria-label="Main">
+        <nav className="flex items-center gap-6 text-[15px]" aria-label="Main">
           {links.map((l) => (
-            <Link key={l.href} href={l.href} className="text-ink hover:text-emerald no-underline">
+            <Link key={l.href} href={l.href} className={cx(linkCls, "hidden md:inline")}>
               {l.label}
             </Link>
           ))}
-        </nav>
-        <div className="flex items-center gap-2">
           {user ? (
             <Link
               href={areasFor(user)[0]?.href ?? "/join"}
-              className={buttonClass("secondary", "sm")}
+              className={cx(linkCls, "hidden sm:inline")}
             >
               {user.member ? "My Loop" : "My account"}
             </Link>
           ) : (
+            <Link href="/signin" className={cx(linkCls, "hidden sm:inline")}>
+              {signIn}
+            </Link>
+          )}
+          {cta && (
             <Link
-              href="/signin"
-              className="text-ink hover:text-emerald hidden text-[15px] no-underline sm:inline"
+              href={cta.href}
+              className={cx(buttonClass(dark ? "lime" : "primary", "md"), "px-[18px]")}
             >
-              {variant === "members" ? "Sign in" : "Partner sign in"}
+              {cta.label}
             </Link>
           )}
-          {variant === "members" && !user?.member && (
-            <Link href="/join" className={buttonClass("primary", "sm")}>
-              Get in the Loop
-            </Link>
-          )}
-          {variant === "stores" && (
-            <Link href="/store/signup" className={buttonClass("primary", "sm")}>
-              Become a partner
-            </Link>
-          )}
-          {variant === "earn" && (
-            <Link href="/earn#apply" className={buttonClass("primary", "sm")}>
-              Become a partner
-            </Link>
-          )}
-        </div>
+        </nav>
       </div>
     </header>
   );
 }
 
-export function SiteFooter() {
+/** Public site footer: white on member and partner pages, ink on the stores page. */
+export function SiteFooter({ variant = "members" }: { variant?: SiteVariant }) {
+  const dark = variant === "stores";
+  const contact = process.env.CONTACT_URL;
+  const links = [
+    ...(variant === "members" ? [["/for-stores", "For stores"]] : []),
+    ...(variant === "earn" ? [["/terms#partners", "Partner terms"]] : []),
+    ["/privacy", "Privacy"],
+    variant === "stores" ? ["/terms#partners", "Partner terms"] : ["/terms", "Terms"],
+    ...(contact ? [[contact, "Contact"]] : []),
+  ].filter((l, i, all) => all.findIndex((x) => x[0] === l[0]) === i);
   return (
-    <footer className="bg-ink text-mint">
-      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-10 md:flex-row md:items-center md:justify-between">
-        <div className="flex items-center gap-4">
-          <Logo tone="onInk" className="h-7 w-auto" />
-          <span className="text-mint-soft text-sm">© Loop, Lebanon</span>
-        </div>
-        <nav className="flex flex-wrap gap-x-5 gap-y-2 text-sm" aria-label="Footer">
-          {[
-            ["/for-stores", "For stores"],
-            ["/earn", "Earn with Loop"],
-            ["/privacy", "Privacy"],
-            ["/terms", "Terms"],
-            ["/terms#partners", "Partner terms"],
-          ].map(([href, label]) => (
-            <Link key={href} href={href} className="text-mint no-underline hover:text-white">
-              {label}
-            </Link>
+    <footer
+      className={cx("border-t", dark ? "bg-ink border-white/10" : "border-mint-line bg-white")}
+    >
+      <div className="mx-auto flex max-w-[1240px] flex-col gap-3 px-5 py-8 text-sm md:flex-row md:items-center md:justify-between">
+        <span className={dark ? "text-mint-soft" : "text-muted"}>
+          © {new Date().getFullYear()} Loop • Lebanon
+        </span>
+        <nav className="flex flex-wrap items-center gap-x-1.5 gap-y-1" aria-label="Footer">
+          {links.map(([href, label], i) => (
+            <span key={href} className={cx("flex gap-1.5", dark ? "text-mint-soft" : "text-muted")}>
+              {i > 0 && <span aria-hidden>•</span>}
+              <Link
+                href={href}
+                className={cx(
+                  "no-underline",
+                  dark ? "text-mint-soft hover:text-white" : "text-muted hover:text-emerald",
+                )}
+              >
+                {label}
+              </Link>
+            </span>
           ))}
         </nav>
       </div>
