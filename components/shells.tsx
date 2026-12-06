@@ -9,7 +9,13 @@ import { buttonClass, cx, StoreStatusChip } from "./ui";
 type SiteVariant = "members" | "stores" | "earn";
 
 /** Public site header from the Claude Design pages: white (members, earn) or ink (stores). */
-export async function SiteHeader({ variant = "members" }: { variant?: SiteVariant }) {
+export async function SiteHeader({
+  variant = "members",
+  active,
+}: {
+  variant?: SiteVariant;
+  active?: string;
+}) {
   const user = await getCurrentUser();
   const dark = variant === "stores";
   const links =
@@ -54,7 +60,17 @@ export async function SiteHeader({ variant = "members" }: { variant?: SiteVarian
         </Link>
         <nav className="flex items-center gap-6 text-[15px]" aria-label="Main">
           {links.map((l) => (
-            <Link key={l.href} href={l.href} className={cx(linkCls, "hidden md:inline")}>
+            <Link
+              key={l.href}
+              href={l.href}
+              aria-current={active === l.href ? "page" : undefined}
+              className={cx(
+                active === l.href
+                  ? "text-emerald hover:text-emerald font-medium no-underline"
+                  : linkCls,
+                "hidden md:inline",
+              )}
+            >
               {l.label}
             </Link>
           ))}
@@ -89,7 +105,12 @@ export function SiteFooter({ variant = "members" }: { variant?: SiteVariant }) {
   const dark = variant === "stores";
   const contact = process.env.CONTACT_URL;
   const links = [
-    ...(variant === "members" ? [["/for-stores", "For stores"]] : []),
+    ...(variant === "members"
+      ? [
+          ["/for-stores", "For stores"],
+          ["/earn", "Earn with Loop"],
+        ]
+      : []),
     ...(variant === "earn" ? [["/terms#partners", "Partner terms"]] : []),
     ["/privacy", "Privacy"],
     variant === "stores" ? ["/terms#partners", "Partner terms"] : ["/terms", "Terms"],

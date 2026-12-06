@@ -7,6 +7,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { claimPerk } from "@/lib/claims/claim";
 import { db } from "@/lib/db";
 import { withdrawStoreConsent } from "@/lib/members/consent";
+import { safeNext } from "@/lib/pending";
 
 /** Claim button on /s/[storeSlug]. Signed-out visitors go to /join and come back. */
 export async function claimAction(_: FormState, form: FormData): Promise<FormState> {
@@ -16,11 +17,13 @@ export async function claimAction(_: FormState, form: FormData): Promise<FormSta
         perkId: z.string().min(1),
         slug: z.string().min(1),
         optIn: z.string().optional(),
+        back: z.string().optional(),
       }),
       form,
     );
     const me = await getCurrentUser();
-    const back = `/s/${encodeURIComponent(d.slug)}`;
+    // Where to come back to after joining: the perks page (with this perk open) or the store page.
+    const back = safeNext(d.back) ?? `/s/${encodeURIComponent(d.slug)}`;
     if (!me) redirect(`/join?next=${encodeURIComponent(back)}`);
     if (!me.member) redirect(`/join?next=${encodeURIComponent(back)}`);
     const { claim } = await claimPerk(me.member.id, d.perkId, d.optIn === "on");
