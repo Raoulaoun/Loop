@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { signInAction } from "@/app/actions/auth";
 import { AuthShell, PhoneInput } from "@/components/auth";
+import { DemoButtons } from "@/components/demo";
 import { ActionForm, SubmitButton } from "@/components/forms";
 import { getCurrentUser, homeFor } from "@/lib/auth";
 import { safeNext } from "@/lib/pending";
@@ -30,6 +31,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
         New to Loop?{" "}
         <Link href={next ? `/join?next=${encodeURIComponent(next)}` : "/join"}>Join free</Link>
       </p>
+      <DemoButtons />
     </AuthShell>
   );
 }

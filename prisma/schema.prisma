@@ -174,6 +174,7 @@ model User {
   verifiedAt DateTime?
   blockedAt  DateTime?
   deletedAt  DateTime? // soft delete, then anonymise
+  demo       Boolean   @default(false) // demo account (lib/demo.ts): sees only demo stores
   createdAt  DateTime  @default(now())
 
   member   Member?
@@ -264,26 +265,27 @@ model Category {
 }
 
 model Store {
-  id              String       @id @default(cuid())
-  slug            String       @unique
+  id              String         @id @default(cuid())
+  slug            String         @unique
   name            String
   categoryId      String
-  category        Category     @relation(fields: [categoryId], references: [id])
+  category        Category       @relation(fields: [categoryId], references: [id])
   sellType        SellType
-  status          StoreStatus  @default(SETTING_UP)
+  status          StoreStatus    @default(SETTING_UP)
   pauseReason     PauseReason? // rule 6; set only while PAUSED
   leadPriceCents  Int // copied from category, editable by admin
   monthlyCapCents Int?
-  alertsOn        Boolean      @default(true)
+  alertsOn        Boolean        @default(true)
   registrationNo  String?
+  demo            Boolean        @default(false) // demo store (lib/demo.ts): hidden from real members
   receiptsBy      ReceiptChannel @default(WHATSAPP) // where top-up receipts go
   invoiceEmail    String? // required when receiptsBy is EMAIL
   introducerId    String? // Partner of type STORE_INTRODUCER
   introducerCode  String? // code typed at store sign-up, kept even if it matched nobody
-  introducer      Partner?     @relation("IntroducedStores", fields: [introducerId], references: [id])
+  introducer      Partner?       @relation("IntroducedStores", fields: [introducerId], references: [id])
   internalNotes   String?
   liveAt          DateTime?
-  createdAt       DateTime     @default(now())
+  createdAt       DateTime       @default(now())
 
   users          StoreUser[]
   profile        StoreProfile?

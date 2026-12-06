@@ -26,10 +26,10 @@ function igUrl(handle: string) {
 
 export default async function StorePage({ params }: PageProps<"/s/[storeSlug]">) {
   const { storeSlug } = await params;
-  const data = await getPublicStore(storeSlug);
+  const user = await getCurrentUser();
+  const data = await getPublicStore(storeSlug, user?.demo ?? false);
   if (!data) notFound();
   const { store, visible } = data;
-  const user = await getCurrentUser();
   const claims = user?.member
     ? await db.claim.findMany({
         where: { memberId: user.member.id, storeId: store.id },

@@ -29,10 +29,11 @@ export default async function PerksPage({ searchParams }: PageProps<"/perks">) {
   const c = one(sp.c);
   const q = one(sp.q)?.trim().slice(0, 60);
   const sort = SORTS.some((x) => x.value === one(sp.sort)) ? one(sp.sort)! : "new";
-  const [user, categories, all] = await Promise.all([
-    getCurrentUser(),
-    categoriesWithPerks(),
-    listVisiblePerks(),
+  const user = await getCurrentUser();
+  const demo = user?.demo ?? false;
+  const [categories, all] = await Promise.all([
+    categoriesWithPerks(demo),
+    listVisiblePerks({ demo }),
   ]);
   const claimedCounts = new Map(
     (

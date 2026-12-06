@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { DemoAdminCard } from "@/components/demo";
 import { Card, PageTitle, SectionTitle, Stat, Table } from "@/components/ui";
 import { adminQueues } from "@/lib/admin/counts";
 import { requireAdmin } from "@/lib/auth";
@@ -53,6 +54,7 @@ export default async function AdminOverview() {
         title={`${greeting(now)}, ${me.name?.split(" ")[0] ?? "admin"}`}
         sub="Loop this month"
       />
+      <DemoAdminCard />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {queues.map((x) => (
           <Link

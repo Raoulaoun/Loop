@@ -32,6 +32,8 @@ export async function claimPerk(
 
     const perk = await tx.perk.findUnique({ where: { id: perkId }, include: { store: true } });
     if (!perk) throw new AppError("PERK_NOT_FOUND");
+    // Demo accounts claim only at demo stores, real members only at real ones (lib/demo.ts).
+    if (perk.store.demo !== member.user.demo) throw new AppError("PERK_NOT_AVAILABLE");
     await lockStore(tx, perk.storeId);
 
     // 2. One claim per member and perk: return the existing code.

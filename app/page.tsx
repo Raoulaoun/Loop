@@ -74,7 +74,8 @@ const FAQ = [
 ];
 
 export default async function Home() {
-  const [user, perks] = await Promise.all([getCurrentUser(), listVisiblePerks({ take: 5 })]);
+  const user = await getCurrentUser();
+  const perks = await listVisiblePerks({ take: 5, demo: user?.demo ?? false });
   const joinHref = user?.member ? "/perks" : "/join";
   const sample = perks[0];
   return (
