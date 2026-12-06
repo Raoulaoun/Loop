@@ -87,7 +87,12 @@ describe("WhatsApp via Bird", () => {
     expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer bk_eu1_secret");
 
     fetchMock.mockResolvedValueOnce(
-      new Response(JSON.stringify({ title: "WalletInsufficientBalance" }), { status: 402 }),
+      new Response(
+        JSON.stringify({
+          error: { code: "E07001", name: "WalletInsufficientBalance", message: "Top up." },
+        }),
+        { status: 402 },
+      ),
     );
     await expect(
       birdProvider().sendTemplate("+96176157762", "auth_code", { code: "1" }),

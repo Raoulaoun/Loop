@@ -34,16 +34,15 @@ export function birdProvider(): WhatsAppProvider {
         body: JSON.stringify(birdMessageBody(to, template, vars, { from, authTemplate })),
         signal: AbortSignal.timeout(15_000),
       });
+      // Errors: { error: { code: "E07001", name: "WalletInsufficientBalance", message } }
       const body = (await res.json().catch(() => ({}))) as {
         id?: string;
-        title?: string;
-        detail?: string;
-        code?: string;
-        message?: string;
+        error?: { code?: string; name?: string; message?: string };
       };
       if (!res.ok || !body.id) {
-        const why = body.detail ?? body.title ?? body.message ?? body.code ?? "no message id";
-        throw new Error(`Bird send failed (${res.status}): ${why}`);
+        const e = body.error;
+        const why = e ? `${e.name ?? e.code ?? "error"}: ${e.message ?? ""}` : "no message id";
+        throw new Error(`Bird send failed (${res.status}) ${why}`);
       }
       return { providerId: body.id };
     },
