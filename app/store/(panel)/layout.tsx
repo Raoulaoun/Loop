@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { getStoreMoney } from "@/lib/ledger";
 import { usd } from "@/lib/money";
 import { beirutMonthRange } from "@/lib/time";
+import { appNow } from "@/lib/clock";
 
 export default async function StoreLayout({ children }: LayoutProps<"/store">) {
   const { store, role, stores } = await requireStore({ ownerOnly: false });
@@ -28,15 +29,15 @@ export default async function StoreLayout({ children }: LayoutProps<"/store">) {
           { href: "/store/page", label: "Store page" },
           { href: "/store/balance", label: "Balance" },
         ];
-  const now = new Date();
-  const [money, leadsMonth] = owner
+  const now = await appNow();
+  const { start, end } = beirutMonthRange(now);
+  const [money, leadsMonth, leadsTotal] = owner
     ? await Promise.all([
         getStoreMoney(db, store.id, now),
-        db.lead.count({
-          where: { storeId: store.id, createdAt: { gte: beirutMonthRange(now).start } },
-        }),
+        db.lead.count({ where: { storeId: store.id, createdAt: { gte: start, lt: end } } }),
+        db.lead.count({ where: { storeId: store.id } }),
       ])
-    : [null, 0];
+    : [null, 0, 0];
   const tabs = !owner
     ? [{ href: "/store/validate", label: "Validate" }]
     : setting
@@ -67,8 +68,13 @@ export default async function StoreLayout({ children }: LayoutProps<"/store">) {
                 <p className="text-[22px] font-medium">{usd(money.available)}</p>
               </div>
               <div className="bg-ink-2 rounded-xl px-3 py-2.5">
-                <p className="text-mint-soft text-[13px]">Leads this month</p>
-                <p className="text-[22px] font-medium">{leadsMonth}</p>
+                <p className="text-mint-soft text-[13px]">New leads this month</p>
+                <p className="text-[22px] font-medium">
+                  {leadsMonth}
+                  <span className="text-mint-soft ml-1.5 text-[13px] font-normal">
+                    of {leadsTotal} total
+                  </span>
+                </p>
               </div>
             </div>
           </OnlyOn>

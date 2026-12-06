@@ -1,5 +1,6 @@
 "use server";
 
+import { appNow } from "@/lib/clock";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { attempt, parseForm, type FormState } from "@/lib/actions";
@@ -26,7 +27,7 @@ export async function claimAction(_: FormState, form: FormData): Promise<FormSta
     const back = safeNext(d.back) ?? `/s/${encodeURIComponent(d.slug)}`;
     if (!me) redirect(`/join?next=${encodeURIComponent(back)}`);
     if (!me.member) redirect(`/join?next=${encodeURIComponent(back)}`);
-    const { claim } = await claimPerk(me.member.id, d.perkId, d.optIn === "on");
+    const { claim } = await claimPerk(me.member.id, d.perkId, d.optIn === "on", await appNow());
     redirect(`/me/claimed/${claim.code}`);
   });
 }

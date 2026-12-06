@@ -33,3 +33,8 @@ export function howToUse(sellType: "ONLINE" | "SOCIAL" | "PHYSICAL"): string {
     return "Send your Loop code with your order in their Instagram or WhatsApp DMs.";
   return "Show your Loop code or card at the till before you pay.";
 }
+
+/** Area as typed by the store, tidied for display: "Beirut,Lebanon" → "Beirut, Lebanon". */
+export function areaText<T extends string | null | undefined>(area: T): T {
+  return (area ? area.replace(/\s*,\s*/g, ", ").trim() : area) as T;
+}

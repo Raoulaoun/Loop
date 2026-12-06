@@ -1,5 +1,6 @@
 import { storeForAction } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
+import { isFreeLead } from "@/lib/christmas";
 import { perkTitle } from "@/lib/perks/format";
 import { storeLeads } from "@/lib/stores/leads";
 
@@ -19,12 +20,13 @@ export async function GET() {
   });
   const leads = await storeLeads(ctx.storeId);
   const rows = [
-    ["Name", "WhatsApp", "Perk", "Date"],
+    ["Name", "WhatsApp", "Perk", "Date", "charge_type"],
     ...leads.map((l) => [
       l.member.user.name ?? "",
       l.member.user.phone,
       perkTitle(l.claim.perk),
       l.createdAt.toISOString().slice(0, 10),
+      isFreeLead(l) ? "free_christmas" : "paid",
     ]),
   ];
   await db.auditLog.create({

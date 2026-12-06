@@ -83,7 +83,10 @@ export async function getStoreMoney(
 export function cannotPayReason(
   store: { leadPriceCents: number; monthlyCapCents: number | null },
   money: Pick<StoreMoney, "available" | "monthSpend">,
+  /** Inside the Christmas window leads are free, so balance and budget never block (lib/christmas.ts). */
+  free = false,
 ): "BALANCE" | "BUDGET" | null {
+  if (free) return null;
   if (money.available < store.leadPriceCents) return "BALANCE";
   if (
     store.monthlyCapCents !== null &&

@@ -12,7 +12,10 @@ import {
   Stat,
   Table,
 } from "@/components/ui";
+import { ChristmasBanner } from "@/components/christmas";
 import { requireStore } from "@/lib/auth";
+import { christmasLeadCount, getChristmasWindow, phaseOf } from "@/lib/christmas";
+import { appNow } from "@/lib/clock";
 import { db } from "@/lib/db";
 import { getStoreMoney } from "@/lib/ledger";
 import { usd } from "@/lib/money";
@@ -28,11 +31,12 @@ export default async function StoreOverview() {
   if (role !== "STORE_OWNER") redirect("/store/validate");
   if (s.status === "SETTING_UP" || s.status === "IN_REVIEW") redirect("/store/setup");
   const store = await db.store.findUniqueOrThrow({ where: { id: s.id } });
-  const now = new Date();
-  const { start } = beirutMonthRange(now);
-  const [money, leadsMonth, used, recent, livePerks] = await Promise.all([
+  const now = await appNow();
+  const { start, end } = beirutMonthRange(now);
+  const [money, leadsMonth, leadsTotal, used, recent, livePerks, w, freeLeads] = await Promise.all([
     getStoreMoney(db, store.id, now),
-    db.lead.count({ where: { storeId: store.id, createdAt: { gte: start } } }),
+    db.lead.count({ where: { storeId: store.id, createdAt: { gte: start, lt: end } } }),
+    db.lead.count({ where: { storeId: store.id } }),
     db.claim.aggregate({
       where: { storeId: store.id, status: "USED", usedAt: { gte: start } },
       _count: true,
@@ -40,7 +44,10 @@ export default async function StoreOverview() {
     }),
     storeLeads(store.id, { take: 5 }),
     db.perk.count({ where: { storeId: store.id, status: "LIVE" } }),
+    getChristmasWindow(db),
+    christmasLeadCount(db, store.id),
   ]);
+  const phase = phaseOf(w, now);
   const leadsLeft = Math.floor(money.available / store.leadPriceCents);
 
   return (
@@ -51,6 +58,7 @@ export default async function StoreOverview() {
         action={<ButtonLink href="/store/validate">Validate a code</ButtonLink>}
       />
 
+      <ChristmasBanner w={w} now={now} />
       {store.status === "PAUSED" && store.pauseReason === "BALANCE" && (
         <Notice tone="warn">
           Your perks are paused: your credit has run out. <Link href="/store/balance">Top up</Link>{" "}
@@ -84,9 +92,9 @@ export default async function StoreOverview() {
           sub={`About ${leadsLeft} more leads`}
         />
         <Stat
-          label="Leads this month"
+          label="New leads this month"
           value={leadsMonth}
-          sub={`${usd(store.leadPriceCents)} each`}
+          sub={`${leadsTotal} in total • ${phase === "during" ? `free until ${w.lastLabel}` : `${usd(store.leadPriceCents)} each`}`}
         />
         <Stat label="Codes used" value={used._count} sub="this month" />
         <Stat
@@ -95,6 +103,17 @@ export default async function StoreOverview() {
           sub="order totals entered"
         />
       </div>
+
+      {(phase === "during" || freeLeads > 0) && (
+        <Card className="bg-mint flex flex-col gap-1" data-christmas-leads={freeLeads}>
+          <p className="text-lg font-medium">Free Christmas leads: {freeLeads}</p>
+          <p className="text-ink-2 text-sm">
+            {phase === "after"
+              ? `Free from ${w.firstLabel} to ${w.lastLabel}. No credit used.`
+              : `Free until ${w.lastLabel}. No credit used.`}
+          </p>
+        </Card>
+      )}
 
       {store.monthlyCapCents && (
         <Card className="flex flex-col gap-2">

@@ -37,6 +37,20 @@ export function beirutMonthStartOf(year: number, month: number): Date {
   return new Date(instant);
 }
 
+/** The Beirut calendar day of `at`, as "YYYY-MM-DD". */
+export function beirutDayKey(at: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: LOOP_TZ }).format(at);
+}
+
+/** The instant Beirut local time is 00:00 on the given day ("YYYY-MM-DD"). */
+export function beirutDayStart(ymd: string): Date {
+  const [y, m, d] = ymd.split("-").map(Number);
+  const guess = Date.UTC(y, m - 1, d);
+  let instant = guess - beirutOffsetMinutes(new Date(guess)) * 60_000;
+  instant = guess - beirutOffsetMinutes(new Date(instant)) * 60_000;
+  return new Date(instant);
+}
+
 /** Start (inclusive) and end (exclusive) of the Beirut calendar month containing `at`. */
 export function beirutMonthRange(at: Date = new Date()): { start: Date; end: Date } {
   const { year, month } = beirutYearMonth(at);

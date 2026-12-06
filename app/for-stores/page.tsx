@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Eyebrow, FeatureIcon, H1, H2, Photo, WRAP } from "@/components/marketing";
 import { SiteFooter, SiteHeader } from "@/components/shells";
 import { buttonClass, ButtonLink, cx, inputClass } from "@/components/ui";
+import { getChristmasWindow, phaseOf } from "@/lib/christmas";
+import { appNow } from "@/lib/clock";
 import { db } from "@/lib/db";
 import { usd } from "@/lib/money";
 import { listVisiblePerks } from "@/lib/perks/queries";
@@ -58,11 +60,14 @@ const RULES = [
 ];
 
 export default async function ForStoresPage() {
-  const [categories, settings, perks] = await Promise.all([
+  const [categories, settings, perks, w] = await Promise.all([
     db.category.findMany({ orderBy: { name: "asc" } }),
     getAllSettings(db),
     listVisiblePerks({ take: 1 }),
+    getChristmasWindow(db),
   ]);
+  // Christmas launch offer: while it runs, lead with "free" and keep prices for after it.
+  const xmas = phaseOf(w, await appNow()) === "during";
   const prices = categories.map((c) => c.leadPriceCents);
   const lowest = prices.length ? Math.min(...prices) : null;
   const highest = prices.length ? Math.max(...prices) : null;
@@ -77,10 +82,15 @@ export default async function ForStoresPage() {
 
   const steps = [
     { t: "Set up your page", b: "Add your photos, links and a perk. We check it and put it live." },
-    {
-      t: "Top up your balance",
-      b: `Prepaid, from ${usd(firstTopup, { compact: true })}. Each lead is taken from it. When it runs out, your perk pauses. No surprise bills.`,
-    },
+    xmas
+      ? {
+          t: "Get free leads until " + w.lastLabel,
+          b: `No top-up needed for now. After ${w.lastLabel}, leads come from a prepaid balance, from ${usd(firstTopup, { compact: true })}. No surprise bills.`,
+        }
+      : {
+          t: "Top up your balance",
+          b: `Prepaid, from ${usd(firstTopup, { compact: true })}. Each lead is taken from it. When it runs out, your perk pauses. No surprise bills.`,
+        },
     {
       t: "Members claim and opt in",
       b: "They find you through Loop's content, partner creators and other stores, claim your perk and choose to hear from you.",
@@ -107,6 +117,11 @@ export default async function ForStoresPage() {
                 List your store on Loop for free. Members claim your perk, choose to hear from you,
                 and you pay only for those leads. No commission on your sales.
               </p>
+              {xmas && (
+                <p className="bg-ink-2 text-lime mt-6 rounded-xl px-4 py-2.5 text-[16px] font-medium">
+                  Christmas launch: every lead is free until {w.lastLabel}.
+                </p>
+              )}
               <div className="mt-8 flex flex-wrap gap-3">
                 <ButtonLink href="#apply" variant="lime" size="lg" className="text-[17px]">
                   Become a partner
@@ -210,7 +225,28 @@ export default async function ForStoresPage() {
         {/* Pricing + rules */}
         <section id="pricing" className={cx(WRAP, "grid scroll-mt-20 gap-5 py-20 md:grid-cols-2")}>
           <div className="bg-emerald rounded-[28px] p-9 text-white">
-            <h2 className="text-[30px] font-medium md:text-[34px]">Simple pricing</h2>
+            {xmas && (
+              <div className="mb-8" data-christmas-offer>
+                <p className="bg-lime text-ink inline-block rounded-md px-2.5 py-0.5 text-sm font-medium">
+                  Christmas launch
+                </p>
+                <h2 className="mt-3 text-[30px] leading-tight font-medium md:text-[34px]">
+                  Join now: every lead is free until {w.lastLabel}.
+                </h2>
+                <p className="text-mint mt-3 text-[16px] leading-relaxed">
+                  No top-up and no credit used until then. Your free store page stays free.
+                </p>
+              </div>
+            )}
+            <h2
+              className={
+                xmas
+                  ? "border-t border-white/15 pt-6 text-xl font-medium"
+                  : "text-[30px] font-medium md:text-[34px]"
+              }
+            >
+              {xmas ? `After ${w.lastLabel}` : "Simple pricing"}
+            </h2>
             <dl className="mt-4 divide-y divide-white/15 text-[17px]">
               {[
                 [
@@ -235,9 +271,11 @@ export default async function ForStoresPage() {
                 {categories.map((c) => `${c.name} ${usd(c.leadPriceCents)}`).join(" • ")}
               </p>
             )}
-            <p className="mt-3 text-sm">
-              Founding partners: first {settings.foundingCreditLeads} leads free.
-            </p>
+            {!xmas && (
+              <p className="mt-3 text-sm">
+                Founding partners: first {settings.foundingCreditLeads} leads free.
+              </p>
+            )}
           </div>
           <div className="border-mint-line bg-panel rounded-[28px] border p-9">
             <h2 className="text-[30px] font-medium md:text-[34px]">Rules that protect you</h2>

@@ -13,6 +13,9 @@ import {
   Table,
 } from "@/components/ui";
 import { requireStore } from "@/lib/auth";
+import { getChristmasWindow, isFreeLead } from "@/lib/christmas";
+import { appNow } from "@/lib/clock";
+import Link from "next/link";
 import { DISPUTE_REASONS } from "@/lib/disputes";
 import { usd } from "@/lib/money";
 import { perkTitle } from "@/lib/perks/format";
@@ -28,11 +31,21 @@ export const metadata: Metadata = { title: "Leads" };
 export default async function LeadsPage({ searchParams }: PageProps<"/store/leads">) {
   const sp = await searchParams;
   const { store } = await requireStore({ next: "/store/leads" });
-  const now = new Date();
+  const now = await appNow();
+  const w = await getChristmasWindow(db);
+  const christmas = sp.tab === "christmas";
   const [leads, pendingDays] = await Promise.all([
-    storeLeads(store.id),
+    storeLeads(store.id, christmas ? { since: w.start, until: w.end } : {}),
     getSetting(db, "pendingDays"),
   ]);
+  const tabs = [
+    { href: "/store/leads", label: "All leads", on: !christmas },
+    {
+      href: "/store/leads?tab=christmas",
+      label: `Christmas (${w.firstLabel} to ${w.lastLabel.replace(/^\w+ /, "")})`,
+      on: christmas,
+    },
+  ];
   const windowMs = pendingDays * 86_400_000;
 
   return (
@@ -58,13 +71,31 @@ export default async function LeadsPage({ searchParams }: PageProps<"/store/lead
           <li>Wrong number or no reply? Flag the lead within {pendingDays} days.</li>
         </ul>
       </Card>
+      <nav className="flex gap-2" aria-label="Filter leads">
+        {tabs.map((t) => (
+          <Link
+            key={t.href}
+            href={t.href}
+            aria-current={t.on ? "page" : undefined}
+            className={
+              t.on
+                ? "bg-emerald rounded-full px-4 py-2 text-sm text-white no-underline hover:text-white"
+                : "border-mint-edge text-ink rounded-full border bg-white px-4 py-2 text-sm no-underline"
+            }
+          >
+            {t.label}
+          </Link>
+        ))}
+      </nav>
       {leads.length === 0 ? (
-        <Empty>No leads yet.</Empty>
+        <Empty>{christmas ? "No Christmas leads." : "No leads yet."}</Empty>
       ) : (
         <Table head={["Member", "WhatsApp", "Perk", "When", "Charge", ""]}>
           {leads.map((l) => {
             const charge = l.ledger[0];
-            const canFlag = !l.dispute && now.getTime() - l.createdAt.getTime() <= windowMs;
+            const free = isFreeLead(l);
+            const canFlag =
+              !free && !l.dispute && now.getTime() - l.createdAt.getTime() <= windowMs;
             return (
               <tr key={l.id}>
                 <td className="font-medium">{shortName(l.member.user.name)}</td>
@@ -82,9 +113,15 @@ export default async function LeadsPage({ searchParams }: PageProps<"/store/lead
                 </td>
                 <td className="text-muted">{perkTitle(l.claim.perk)}</td>
                 <td className="text-muted">{formatDay(l.createdAt, now)}</td>
-                <td>
-                  {charge ? usd(-charge.amountCents) : usd(l.priceCents)}{" "}
-                  {charge?.status === "PENDING" && <Chip tone="amber">Pending</Chip>}
+                <td data-charge={free ? "free" : "paid"}>
+                  {free ? (
+                    <Chip tone="green">Free (Christmas)</Chip>
+                  ) : (
+                    <>
+                      {charge ? usd(-charge.amountCents) : usd(l.priceCents)}{" "}
+                      {charge?.status === "PENDING" && <Chip tone="amber">Pending</Chip>}
+                    </>
+                  )}
                 </td>
                 <td>
                   {l.dispute ? (

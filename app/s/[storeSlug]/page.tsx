@@ -9,7 +9,7 @@ import { ButtonLink, Chip, cx, Notice } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { STORE_CONTACT_WORDING } from "@/lib/claims/claim";
 import { db } from "@/lib/db";
-import { howToUse, perkBadge, VALID_WHERE_TEXT } from "@/lib/perks/format";
+import { areaText, howToUse, perkBadge, VALID_WHERE_TEXT } from "@/lib/perks/format";
 import { getPublicStore } from "@/lib/perks/queries";
 import { usd } from "@/lib/money";
 import { formatDate } from "@/lib/time";
@@ -46,7 +46,7 @@ export default async function StorePage({ params }: PageProps<"/s/[storeSlug]">)
   const profile = store.profile;
   const perks = store.perks.filter((p) => visible.has(p.id) || claimed.has(p.id));
   const saved = await db.claim.count({ where: { storeId: store.id, status: "USED" } });
-  const sub = [store.category.name, SELL_TEXT[store.sellType], profile?.area]
+  const sub = [store.category.name, SELL_TEXT[store.sellType], areaText(profile?.area)]
     .filter(Boolean)
     .join(" • ");
   const find = [
@@ -175,7 +175,13 @@ export default async function StorePage({ params }: PageProps<"/s/[storeSlug]">)
                   {perk.terms && <p className="text-muted -mt-2 text-[14px]">{perk.terms}</p>}
                   {mine ? (
                     <ButtonLink href={`/me/claimed/${mine.code}`} variant="secondary" full>
-                      {mine.status === "ISSUED" ? `Your code: ${mine.code}` : "See your code"}
+                      {mine.status === "ISSUED"
+                        ? `Your code: ${mine.code}`
+                        : mine.status === "USED"
+                          ? `Used • ${mine.code}`
+                          : mine.status === "EXPIRED"
+                            ? `Expired • ${mine.code}`
+                            : "See your code"}
                     </ButtonLink>
                   ) : (
                     <ActionForm action={claimAction} className="flex flex-col gap-4">

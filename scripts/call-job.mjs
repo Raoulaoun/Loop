@@ -11,6 +11,7 @@
 const SCHEDULE = [
   { job: "finalise-charges", when: () => true },
   { job: "low-balance-alerts", when: () => true },
+  { job: "christmas", when: () => true },
   // 1st of month: every hour of the day, so it runs soon after midnight Beirut.
   { job: "budget-reset", when: (t) => t.day === 1 },
   { job: "expire-claims", when: (t) => t.hour === 2 },

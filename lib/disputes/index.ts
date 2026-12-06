@@ -29,6 +29,11 @@ export async function flagLead(
   });
   if (!lead || lead.storeId !== input.storeId) throw new AppError("LEAD_NOT_FOUND");
   if (lead.dispute) throw new AppError("ALREADY_FLAGGED");
+  if (lead.priceCents === 0)
+    throw new AppError(
+      "INVALID_INPUT",
+      "Free Christmas leads cost nothing, so there's no charge to refund.",
+    );
 
   const result = await transaction(async (tx) => {
     const days = await getSetting(tx, "pendingDays");

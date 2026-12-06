@@ -5,6 +5,7 @@ import { claimPerk } from "@/lib/claims/claim";
 import { validateCode } from "@/lib/claims/validate";
 import { recordManualTopup } from "@/lib/ledger/credit";
 import { joinLoop } from "@/lib/members/join";
+import { getChristmasWindow } from "@/lib/christmas";
 import { transaction } from "@/lib/tx";
 
 // Demo mode: two one-tap accounts, a member and a store owner, that sign in
@@ -48,7 +49,10 @@ export async function ensureDemo(now = new Date()) {
   const existing = await db.store.findUnique({ where: { slug: DEMO_STORE_SLUG } });
   const owner = await demoUser(DEMO_OWNER_PHONE, "Demo Store Owner", daysAgo(45, now));
   const memberUser = await demoUser(DEMO_MEMBER_PHONE, "Demo Member", daysAgo(30, now));
-  if (existing) return { ownerId: owner.id, memberUserId: memberUser.id };
+  if (existing) {
+    await ensureChristmasDemo(existing.id, owner.id);
+    return { ownerId: owner.id, memberUserId: memberUser.id };
+  }
 
   const category =
     (await db.category.findFirst({ where: { name: { contains: "Fashion" } } })) ??
@@ -179,7 +183,40 @@ export async function ensureDemo(now = new Date()) {
   );
   await claimPerk(me.id, tote.id, true, daysAgo(1, now));
 
+  await ensureChristmasDemo(store.id, owner.id);
   return { ownerId: owner.id, memberUserId: memberUser.id };
+}
+
+const XMAS_SHOPPERS = [
+  { name: "Nadia R.", hours: 3, used: 7_000 },
+  { name: "Karim T.", hours: 27, used: null },
+  { name: "Maya L.", hours: 52, used: 5_500 },
+];
+
+/**
+ * A few free Christmas leads on the demo store, early in the window (lib/christmas.ts).
+ * Made through the normal claim rules at those dates, so they come out free. Added once.
+ */
+async function ensureChristmasDemo(storeId: string, ownerId: string) {
+  const w = await getChristmasWindow(db);
+  const store = await db.store.findUniqueOrThrow({ where: { id: storeId } });
+  if (w.end <= store.createdAt) return; // a window from before the demo existed
+  const perks = await db.perk.findMany({ where: { storeId }, orderBy: { createdAt: "asc" } });
+  if (!perks.length) return;
+  for (const [i, s] of XMAS_SHOPPERS.entries()) {
+    const phone = `+999961709992${String(i).padStart(2, "0")}`;
+    if (await db.user.findUnique({ where: { phone } })) continue;
+    const at = new Date(w.start.getTime() + s.hours * 3_600_000);
+    if (at >= w.end) continue;
+    const u = await demoUser(phone, s.name, at);
+    const m = await joinLoop({ userId: u.id, name: s.name, alerts: true, consent: true }, at);
+    const { claim } = await claimPerk(m.id, perks[i % perks.length].id, true, at);
+    if (s.used)
+      await validateCode(
+        { storeId, userId: ownerId, code: claim.code, orderTotalCents: s.used },
+        new Date(at.getTime() + 2 * 3_600_000),
+      );
+  }
 }
 
 /** Which demo account a one-tap sign-in opens. */

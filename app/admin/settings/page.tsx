@@ -114,7 +114,22 @@ export default async function SettingsPage() {
               </span>
             </Row>
           ))}
-          <Row label="Founding credit" hint="Free leads for each new store, at its own price.">
+          <Row
+            label="Christmas offer: first free day"
+            hint="Every lead is free from this day (Beirut time)."
+          >
+            <Input name="christmasFirstDay" type="date" defaultValue={s.christmasWindow.firstDay} />
+          </Row>
+          <Row
+            label="Christmas offer: last free day"
+            hint="Included. To end the offer early, set both days in the past."
+          >
+            <Input name="christmasLastDay" type="date" defaultValue={s.christmasWindow.lastDay} />
+          </Row>
+          <Row
+            label="Founding credit"
+            hint="Free leads for each new store, at its own price. Starts after the Christmas offer; never for stores that got Christmas leads."
+          >
             <Input
               name="foundingCreditLeads"
               defaultValue={s.foundingCreditLeads}

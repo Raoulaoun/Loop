@@ -15,7 +15,10 @@ import {
   Stat,
   Table,
 } from "@/components/ui";
+import { ChristmasBanner } from "@/components/christmas";
 import { requireStore } from "@/lib/auth";
+import { getChristmasWindow } from "@/lib/christmas";
+import { appNow } from "@/lib/clock";
 import { db } from "@/lib/db";
 import { getStoreMoney } from "@/lib/ledger";
 import { PAYMENT_METHODS, previewReference } from "@/lib/ledger/credit";
@@ -43,7 +46,8 @@ const TOPUP_STATUS: Record<string, [ChipTone, string]> = {
 export default async function BalancePage() {
   const { store: s } = await requireStore({ next: "/store/balance" });
   const store = await db.store.findUniqueOrThrow({ where: { id: s.id } });
-  const now = new Date();
+  const now = await appNow();
+  const w = await getChristmasWindow(db);
   const reference = await previewReference(db, store.name);
   const [money, settings, topups, ledger] = await Promise.all([
     getStoreMoney(db, store.id, now),
@@ -67,6 +71,7 @@ export default async function BalancePage() {
         title="Balance"
         sub={`${usd(store.leadPriceCents)} per lead · bonus and founding credit are spent after cash`}
       />
+      <ChristmasBanner w={w} now={now} />
       <div className="grid gap-4 sm:grid-cols-3">
         <Stat
           dark
@@ -102,7 +107,7 @@ export default async function BalancePage() {
                       type="radio"
                       name="pack"
                       value={p.payCents}
-                      defaultChecked={i === 1}
+                      defaultChecked={i === 0}
                       className="accent-emerald"
                     />
                     Pay {usd(p.payCents, { compact: true })}
@@ -227,12 +232,10 @@ export default async function BalancePage() {
                 <td>
                   {LINE[e.type]}
                   {e.lead ? ` · ${e.lead.member.user.name?.split(" ")[0] ?? "member"}` : ""}
-                  {e.note && e.type !== "LEAD_CHARGE" ? (
-                    <span className="text-muted"> · {e.note}</span>
-                  ) : null}
+                  {e.note ? <span className="text-muted"> · {e.note}</span> : null}
                 </td>
                 <td className={e.amountCents < 0 ? "font-medium" : "text-emerald font-medium"}>
-                  {usd(e.amountCents, { sign: true })}
+                  {e.amountCents === 0 ? usd(0) : usd(e.amountCents, { sign: true })}
                 </td>
                 <td>{e.status === "PENDING" && <Chip tone="amber">Pending</Chip>}</td>
               </tr>

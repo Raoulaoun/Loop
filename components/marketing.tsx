@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { PerkWithStore } from "@/lib/perks/queries";
-import { perkBadge } from "@/lib/perks/format";
+import { areaText, perkBadge } from "@/lib/perks/format";
 import { cx } from "./ui";
 
 // Building blocks for the public pages, from the Claude Design exports
@@ -155,7 +155,8 @@ export function PerkTile({ perk }: { perk: PerkWithStore }) {
   const cover =
     perk.store.photos?.find((p) => p.kind === "COVER") ??
     perk.store.photos?.find((p) => p.kind === "GALLERY");
-  const where = perk.store.profile?.area ?? (perk.validWhere === "ONLINE" ? "online" : null);
+  const where =
+    areaText(perk.store.profile?.area) ?? (perk.validWhere === "ONLINE" ? "online" : null);
   return (
     <Link
       href={`/s/${perk.store.slug}`}

@@ -73,4 +73,24 @@ describe("demo mode", () => {
     await ensureDemo();
     expect(await db.store.count({ where: { demo: true } })).toBe(1);
   });
+
+  it("adds a few free Christmas leads to the demo store", async () => {
+    const day = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10);
+    await db.setting.update({
+      where: { key: "christmasWindow" },
+      data: { value: { firstDay: day(-20), lastDay: day(5) } },
+    });
+    await ensureDemo();
+    const store = await db.store.findFirstOrThrow({ where: { demo: true } });
+    const free = await db.ledgerEntry.count({
+      where: { storeId: store.id, type: "LEAD_CHARGE", note: "Free during Christmas" },
+    });
+    expect(free).toBeGreaterThanOrEqual(3);
+    await ensureDemo(); // added once
+    expect(
+      await db.ledgerEntry.count({
+        where: { storeId: store.id, type: "LEAD_CHARGE", note: "Free during Christmas" },
+      }),
+    ).toBe(free);
+  });
 });

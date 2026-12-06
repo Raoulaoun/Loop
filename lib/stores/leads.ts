@@ -5,11 +5,14 @@ import { db } from "@/lib/db";
  * is still active, and who haven't deleted their account (privacy section).
  * Withdrawn or deleted members drop out; their past charges stand.
  */
-export function storeLeads(storeId: string, opts: { take?: number; since?: Date } = {}) {
+export function storeLeads(
+  storeId: string,
+  opts: { take?: number; since?: Date; until?: Date } = {},
+) {
   return db.lead.findMany({
     where: {
       storeId,
-      ...(opts.since ? { createdAt: { gte: opts.since } } : {}),
+      ...(opts.since || opts.until ? { createdAt: { gte: opts.since, lt: opts.until } } : {}),
       member: {
         user: { deletedAt: null },
         consents: { some: { storeId, scope: "STORE_CONTACT", withdrawnAt: null } },

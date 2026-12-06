@@ -11,7 +11,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { STORE_CONTACT_WORDING } from "@/lib/claims/claim";
 import { db } from "@/lib/db";
 import { usd } from "@/lib/money";
-import { howToUse, perkBadge, VALID_WHERE_TEXT } from "@/lib/perks/format";
+import { areaText, howToUse, perkBadge, VALID_WHERE_TEXT } from "@/lib/perks/format";
 import {
   categoriesWithPerks,
   listVisiblePerks,
@@ -187,7 +187,9 @@ function perkLine(p: PerkWithStore) {
 }
 
 function where(p: PerkWithStore) {
-  return p.store.profile?.area ?? (p.store.sellType === "PHYSICAL" ? "In store" : "Online");
+  return (
+    areaText(p.store.profile?.area) ?? (p.store.sellType === "PHYSICAL" ? "In store" : "Online")
+  );
 }
 
 function initials(name: string) {
@@ -441,7 +443,13 @@ function PerkPanel({
 
         {mine ? (
           <ButtonLink href={`/me/claimed/${mine.code}`} variant="secondary" full className="mt-2">
-            {mine.status === "ISSUED" ? `Your code: ${mine.code}` : "See your code"}
+            {mine.status === "ISSUED"
+              ? `Your code: ${mine.code}`
+              : mine.status === "USED"
+                ? `Used • ${mine.code}`
+                : mine.status === "EXPIRED"
+                  ? `Expired • ${mine.code}`
+                  : "See your code"}
           </ButtonLink>
         ) : user?.member ? (
           <ActionForm action={claimAction} className="mt-2 flex flex-col gap-4">

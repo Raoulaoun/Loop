@@ -1,5 +1,6 @@
 "use server";
 
+import { appNow } from "@/lib/clock";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -225,16 +226,20 @@ export async function validateAction(_: FormState, form: FormData): Promise<Form
       }),
       form,
     );
-    const res = await validateCode({
-      storeId: ctx.storeId,
-      userId: ctx.user.id,
-      code: d.code,
-      orderTotalCents: d.total,
-    });
+    const res = await validateCode(
+      {
+        storeId: ctx.storeId,
+        userId: ctx.user.id,
+        code: d.code,
+        orderTotalCents: d.total,
+      },
+      await appNow(),
+    );
     revalidatePath("/store/validate");
     return {
       status: "ok",
-      message: `${res.code} is valid: ${res.perkTitle} for ${res.member}.${d.total ? ` Order ${usd(d.total)}.` : ""}`,
+      // "for Demo M." already ends with a full stop: don't add a second one.
+      message: `${res.code} is valid: ${res.perkTitle} for ${res.member}${res.member.endsWith(".") ? "" : "."}${d.total ? ` Order ${usd(d.total)}.` : ""}`,
       data: res,
     };
   });

@@ -277,6 +277,7 @@ model Store {
   monthlyCapCents Int?
   alertsOn        Boolean        @default(true)
   registrationNo  String?
+  foundingPending Boolean        @default(false) // founding credit approved during Christmas, granted after it (lib/christmas.ts)
   demo            Boolean        @default(false) // demo store (lib/demo.ts): hidden from real members
   receiptsBy      ReceiptChannel @default(WHATSAPP) // where top-up receipts go
   invoiceEmail    String? // required when receiptsBy is EMAIL

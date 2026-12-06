@@ -341,6 +341,10 @@ export async function settingsAction(_: FormState, form: FormData): Promise<Form
     const values = {
       topupPacks: packs,
       foundingCreditLeads: n("foundingCreditLeads"),
+      christmasWindow: {
+        firstDay: String(form.get("christmasFirstDay") ?? ""),
+        lastDay: String(form.get("christmasLastDay") ?? ""),
+      },
       partnerShareBps: pct("partnerShare"),
       partnerMonths: n("partnerMonths"),
       introducerShareBps: pct("introducerShare"),

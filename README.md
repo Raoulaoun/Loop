@@ -134,16 +134,17 @@ Railway cron runs in UTC and Beirut moves between UTC+2 and UTC+3, so instead of
 2. Settings → Config-as-code → set the path to `/railway.cron.json`. That sets the start command `node scripts/call-job.mjs due`, the schedule `5 * * * *` (minute 5 of every hour) and no restarts.
 3. Variables: `APP_URL` (the web service's public URL, or `http://${{web.RAILWAY_PRIVATE_DOMAIN}}:${{web.PORT}}`) and `JOBS_SECRET=${{web.JOBS_SECRET}}`. Replace `web` with the web service's name.
 
-| Job                | Runs (Beirut)          | Does                                                                      |
-| ------------------ | ---------------------- | ------------------------------------------------------------------------- |
-| finalise-charges   | Hourly                 | PENDING charges older than 7 days with no open dispute become FINAL       |
-| low-balance-alerts | Hourly                 | WhatsApp at 20% of the last top-up left and at zero, once each per top-up |
-| budget-reset       | Every hour on the 1st  | Lift BUDGET pauses where the store can pay again                          |
-| expire-claims      | Daily 02:05            | ISSUED claims past their expiry become EXPIRED                            |
-| end-perks          | Daily 02:05            | Perks past their end date become ENDED                                    |
-| cleanup            | Daily 03:05            | Delete old phone verifications and expired sessions                       |
-| partner-earnings   | 2nd of the month 03:05 | Work out last month's partner earnings (rule 12)                          |
-| credit-expiry      | 1st of the month 04:05 | Expire credit older than 12 months (rule 10)                              |
+| Job                | Runs (Beirut)          | Does                                                                                    |
+| ------------------ | ---------------------- | --------------------------------------------------------------------------------------- |
+| finalise-charges   | Hourly                 | PENDING charges older than 7 days with no open dispute become FINAL                     |
+| low-balance-alerts | Hourly                 | WhatsApp at 20% of the last top-up left and at zero, once each per top-up               |
+| budget-reset       | Every hour on the 1st  | Lift BUDGET pauses where the store can pay again                                        |
+| christmas          | Hourly                 | Christmas offer edges: re-check store states; after it, grant postponed founding credit |
+| expire-claims      | Daily 02:05            | ISSUED claims past their expiry become EXPIRED                                          |
+| end-perks          | Daily 02:05            | Perks past their end date become ENDED                                                  |
+| cleanup            | Daily 03:05            | Delete old phone verifications and expired sessions                                     |
+| partner-earnings   | 2nd of the month 03:05 | Work out last month's partner earnings (rule 12)                                        |
+| credit-expiry      | 1st of the month 04:05 | Expire credit older than 12 months (rule 10)                                            |
 
 Each run is logged in `AuditLog` (`job.<name>`). To run one by hand, for example after a missed hour:
 

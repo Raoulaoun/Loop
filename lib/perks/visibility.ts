@@ -1,4 +1,5 @@
 import type { Perk, Store } from "@/lib/generated/prisma/client";
+import { isChristmasFree } from "@/lib/christmas";
 import { cannotPayReason, storeMoney } from "@/lib/ledger";
 import { beirutMonthRange } from "@/lib/time";
 import type { Tx } from "@/lib/tx";
@@ -7,18 +8,18 @@ import type { Tx } from "@/lib/tx";
 // perk LIVE; store LIVE; endsAt not passed; the perk's monthly claim cap not reached;
 // the store can pay for one more lead (balance and monthly cap).
 
-type Client = Pick<Tx, "$queryRaw" | "claim">;
+type Client = Pick<Tx, "$queryRaw" | "claim" | "setting">;
 
 export function perkIsOpen(
   perk: Pick<Perk, "status" | "endsAt" | "monthlyClaimCap">,
   store: Pick<Store, "status" | "leadPriceCents" | "monthlyCapCents">,
-  stats: { claimsThisMonth: number; available: number; monthSpend: number },
+  stats: { claimsThisMonth: number; available: number; monthSpend: number; free?: boolean },
   now = new Date(),
 ): boolean {
   if (perk.status !== "LIVE" || store.status !== "LIVE") return false;
   if (perk.endsAt && perk.endsAt <= now) return false;
   if (perk.monthlyClaimCap !== null && stats.claimsThisMonth >= perk.monthlyClaimCap) return false;
-  return cannotPayReason(store, stats) === null;
+  return cannotPayReason(store, stats, stats.free) === null;
 }
 
 /** Filter perks (with their stores) down to the visible ones, in a few queries. */
@@ -32,6 +33,7 @@ export async function visiblePerks<P extends Perk & { store: Store }>(
   );
   if (candidates.length === 0) return [];
   const money = await storeMoney(client, [...new Set(candidates.map((p) => p.storeId))], now);
+  const free = await isChristmasFree(client, now);
   const { start, end } = beirutMonthRange(now);
   const capped = candidates.filter((p) => p.monthlyClaimCap !== null).map((p) => p.id);
   const counts = new Map<string, number>();
@@ -52,6 +54,7 @@ export async function visiblePerks<P extends Perk & { store: Store }>(
         claimsThisMonth: counts.get(p.id) ?? 0,
         available: m?.available ?? 0,
         monthSpend: m?.monthSpend ?? 0,
+        free,
       },
       now,
     );

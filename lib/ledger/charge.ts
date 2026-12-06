@@ -1,3 +1,4 @@
+import { CHRISTMAS_NOTE, isChristmasFree } from "@/lib/christmas";
 import { getSetting } from "@/lib/settings";
 import type { Tx } from "@/lib/tx";
 import { queueMessage } from "@/lib/whatsapp";
@@ -24,19 +25,21 @@ export async function chargeLead(
   if (existing) return { charged: false, reason: "ALREADY_LEAD", messageIds: [] };
 
   // 2. Enough credit and budget? If not: no charge, pause the store. The claim and consent stand.
+  //    Inside the Christmas window every lead is free, so neither can block it.
   const store = await tx.store.findUniqueOrThrow({ where: { id: claim.storeId } });
+  const free = await isChristmasFree(tx, now);
   const money = await getStoreMoney(tx, store.id, now);
-  const reason = cannotPayReason(store, money);
+  const reason = cannotPayReason(store, money, free);
   if (reason) {
     return { charged: false, reason, messageIds: await refreshStoreState(tx, store.id, { now }) };
   }
 
-  // 3. Cash first; bonus and founding credit are spent last.
-  const price = store.leadPriceCents;
+  // 3. Cash first; bonus and founding credit are spent last. A free lead spends neither.
+  const price = free ? 0 : store.leadPriceCents;
   const cashPart = Math.min(price, Math.max(0, money.cash));
   const bonusPart = price - cashPart;
 
-  // 4. Lead and PENDING charge.
+  // 4. Lead and PENDING charge. A free lead's $0.00 line is FINAL at once: nothing to flag or settle.
   const lead = await tx.lead.create({
     data: {
       claimId: claim.id,
@@ -50,10 +53,12 @@ export async function chargeLead(
     data: {
       storeId: store.id,
       type: "LEAD_CHARGE",
-      amountCents: -price,
-      cashCents: -cashPart,
-      bonusCents: -bonusPart,
-      status: "PENDING",
+      amountCents: free ? 0 : -price,
+      cashCents: free ? 0 : -cashPart,
+      bonusCents: free ? 0 : -bonusPart,
+      status: free ? "FINAL" : "PENDING",
+      finalAt: free ? now : null,
+      note: free ? CHRISTMAS_NOTE : null,
       leadId: lead.id,
       createdAt: now,
     },
@@ -100,6 +105,7 @@ export async function refundLead(
     where: { leadId_type: { leadId, type: "LEAD_CHARGE" } },
   });
   if (!charge) throw new Error(`No charge for lead ${leadId}`);
+  if (charge.amountCents === 0) return []; // a free (Christmas) lead: nothing to refund
   const already = await tx.ledgerEntry.findUnique({
     where: { leadId_type: { leadId, type: "REFUND" } },
   });

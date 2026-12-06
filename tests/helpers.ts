@@ -28,9 +28,12 @@ const TABLES = [
   "Setting",
 ];
 
+/** Tests run outside the Christmas offer unless they set a window (tests/rules/christmas.test.ts). */
+export const PAST_WINDOW = { firstDay: "2000-01-01", lastDay: "2000-01-02" };
+
 export async function resetDb() {
   await db.$executeRawUnsafe(`TRUNCATE ${TABLES.map((t) => `"${t}"`).join(", ")} CASCADE`);
-  for (const [key, value] of Object.entries(settingDefaults))
+  for (const [key, value] of Object.entries({ ...settingDefaults, christmasWindow: PAST_WINDOW }))
     await db.setting.create({ data: { key, value } });
 }
 

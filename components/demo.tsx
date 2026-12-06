@@ -1,4 +1,13 @@
-import { demoSignInAction, exitDemoAction, removeDemoAction } from "@/app/actions/demo";
+import {
+  demoSignInAction,
+  exitDemoAction,
+  removeDemoAction,
+  setDemoDateAction,
+} from "@/app/actions/demo";
+import { AutoSubmitSelect } from "./auto-submit";
+import { getChristmasWindow } from "@/lib/christmas";
+import { appNow } from "@/lib/clock";
+import { addDays, beirutDayKey } from "@/lib/time";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { demoEnabled } from "@/lib/demo";
@@ -50,13 +59,44 @@ export async function DemoBar() {
   if (!user?.demo) return null;
   const asStore = user.roles.includes("STORE_OWNER");
   const pill = "rounded-lg px-3 py-1.5 text-[13px] font-medium";
+  const [w, now] = await Promise.all([getChristmasWindow(db), appNow()]);
+  const today = beirutDayKey(new Date());
+  const shown = beirutDayKey(now);
+  const days = [
+    { day: "real", label: `Real date (${today})` },
+    { day: beirutDayKey(addDays(w.start, -1)), label: "Day before Christmas offer" },
+    { day: beirutDayKey(addDays(w.start, 8)), label: "During Christmas offer" },
+    { day: beirutDayKey(w.end), label: "Day after Christmas offer" },
+  ];
+  const faked = shown !== today;
+  if (faked && !days.some((d) => d.day === shown)) days.push({ day: shown, label: shown });
   return (
     <div className="bg-ink sticky top-0 z-50 text-white">
       <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-2 px-4 py-2">
         <span className="text-lime text-[13px] font-medium">
           Demo • {asStore ? "store view" : "member view"}
         </span>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <form action={setDemoDateAction} className="flex items-center gap-1.5">
+            <label htmlFor="demo-day" className="text-mint-soft text-[13px]">
+              {faked ? `Pretend date: ${shown}` : "Date"}
+            </label>
+            <AutoSubmitSelect
+              id="demo-day"
+              name="day"
+              defaultValue={faked ? shown : "real"}
+              className="bg-ink-2 rounded-lg border border-white/20 px-2 py-1.5 text-[13px] text-white"
+            >
+              {days.map((d) => (
+                <option key={d.day} value={d.day}>
+                  {d.label}
+                </option>
+              ))}
+            </AutoSubmitSelect>
+            <noscript>
+              <button className={cx(pill, "text-white")}>Set</button>
+            </noscript>
+          </form>
           <form action={demoSignInAction}>
             <input type="hidden" name="kind" value={asStore ? "member" : "store"} />
             <button className={cx(pill, "bg-lime text-ink")}>

@@ -1,9 +1,11 @@
+import { getChristmasWindow, inChristmasCohort, isChristmasFree, phaseOf } from "@/lib/christmas";
 import { db } from "@/lib/db";
-import { expireCredit } from "@/lib/ledger/credit";
+import { addFoundingCredit, expireCredit } from "@/lib/ledger/credit";
 import { finaliseCharges } from "@/lib/ledger/charge";
 import { getStoreMoney } from "@/lib/ledger/balance";
 import { ownerPhones, refreshStoreState } from "@/lib/ledger/store-state";
 import { usd } from "@/lib/money";
+import { getSetting } from "@/lib/settings";
 import { computePartnerEarnings } from "@/lib/partners/earnings";
 import { previousBeirutMonth } from "@/lib/time";
 import { lockStore, transaction } from "@/lib/tx";
@@ -77,6 +79,7 @@ export const JOBS = {
         orderBy: { confirmedAt: "desc" },
       });
       if (!last) continue;
+      if (await isChristmasFree(db, now)) continue; // nothing is spent while leads are free
       const money = await getStoreMoney(db, s.id, now);
       const level =
         money.available < s.leadPriceCents
@@ -112,6 +115,47 @@ export const JOBS = {
       sent += ids.length;
     }
     return { sent };
+  },
+
+  /**
+   * Hourly: Christmas offer edges (lib/christmas.ts). Re-checks every store's state, so stores
+   * paused for credit go live when the free window opens and pause again when it closes.
+   * After the window: grant founding credit approved during it, except to the Christmas cohort.
+   */
+  christmas: async (now: Date) => {
+    const w = await getChristmasWindow(db);
+    const stores = await db.store.findMany({
+      where: {
+        OR: [{ status: "LIVE" }, { status: "PAUSED", pauseReason: { in: ["BALANCE", "BUDGET"] } }],
+      },
+      select: { id: true, status: true },
+    });
+    let changed = 0;
+    for (const s of stores) {
+      const ids = await transaction(async (tx) => {
+        await lockStore(tx, s.id);
+        return refreshStoreState(tx, s.id, { now, resumeText: "Christmas leads are free" });
+      });
+      await dispatch(ids);
+      if (ids.length) changed++;
+    }
+    let founding = 0;
+    if (phaseOf(w, now) === "after") {
+      const pending = await db.store.findMany({ where: { foundingPending: true } });
+      for (const s of pending) {
+        const ids = await transaction(async (tx) => {
+          await lockStore(tx, s.id);
+          await tx.store.update({ where: { id: s.id }, data: { foundingPending: false } });
+          if (await inChristmasCohort(tx, s.id)) return [];
+          const leads = await getSetting(tx, "foundingCreditLeads");
+          if (leads <= 0) return [];
+          founding++;
+          return addFoundingCredit(tx, s.id, leads * s.leadPriceCents, null, undefined, now);
+        });
+        await dispatch(ids);
+      }
+    }
+    return { checked: stores.length, changed, founding };
   },
 
   /** 2nd of the month 03:00: last month's partner earnings (rule 12). */

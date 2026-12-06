@@ -10,6 +10,7 @@ const HOUR = 3_600_000;
 const EXPECTED_EVERY: Partial<Record<JobName, number>> = {
   "finalise-charges": 2 * HOUR,
   "low-balance-alerts": 2 * HOUR,
+  christmas: 2 * HOUR,
   "expire-claims": 26 * HOUR,
   "end-perks": 26 * HOUR,
   cleanup: 26 * HOUR,

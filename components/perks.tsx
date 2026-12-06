@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { PerkWithStore } from "@/lib/perks/queries";
-import { perkBadge, VALID_WHERE_TEXT } from "@/lib/perks/format";
+import { areaText, perkBadge, VALID_WHERE_TEXT } from "@/lib/perks/format";
 import { cx } from "./ui";
 
 type StoreLike = { name: string; photos?: { kind: string; url: string }[] };
@@ -52,7 +52,7 @@ export function StoreAvatar({
 /** Board 4 perk row: logo, store, category • area, dark badge. */
 export function PerkCard({ perk, isNew }: { perk: PerkWithStore; isNew?: boolean }) {
   const where =
-    perk.store.profile?.area ??
+    areaText(perk.store.profile?.area) ??
     (perk.validWhere === "ONLINE" ? "online" : VALID_WHERE_TEXT[perk.validWhere]);
   return (
     <Link

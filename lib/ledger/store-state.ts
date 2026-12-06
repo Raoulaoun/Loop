@@ -1,4 +1,5 @@
 import { audit } from "@/lib/audit";
+import { isChristmasFree } from "@/lib/christmas";
 import type { Tx } from "@/lib/tx";
 import { queueMessage } from "@/lib/whatsapp";
 import { cannotPayReason, getStoreMoney } from "./balance";
@@ -37,8 +38,9 @@ export async function refreshStoreState(
   ) {
     return [];
   }
-  const money = await getStoreMoney(tx, storeId, opts.now);
-  const reason = cannotPayReason(store, money);
+  const now = opts.now ?? new Date();
+  const money = await getStoreMoney(tx, storeId, now);
+  const reason = cannotPayReason(store, money, await isChristmasFree(tx, now));
   const messages: string[] = [];
 
   if (store.status === "LIVE" && reason) {

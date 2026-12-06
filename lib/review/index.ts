@@ -1,5 +1,6 @@
 import { audit } from "@/lib/audit";
 import { AppError } from "@/lib/errors";
+import { getChristmasWindow, inChristmasCohort, phaseOf } from "@/lib/christmas";
 import { addFoundingCredit } from "@/lib/ledger/credit";
 import { ownerPhones, refreshStoreState } from "@/lib/ledger/store-state";
 import { perkTitle } from "@/lib/perks/format";
@@ -197,6 +198,14 @@ async function decideStore(
     },
   });
   if (founding) {
+    // Christmas offer: founding credit only starts after the free window, and never for
+    // stores that got a lead in it. Until then it is remembered and granted by a job.
+    const w = await getChristmasWindow(tx);
+    if (phaseOf(w, now) !== "after") {
+      await tx.store.update({ where: { id: storeId }, data: { foundingPending: true } });
+      return refreshStoreState(tx, storeId, { now });
+    }
+    if (await inChristmasCohort(tx, storeId)) return refreshStoreState(tx, storeId, { now });
     const leads = await getSetting(tx, "foundingCreditLeads");
     if (leads > 0)
       return addFoundingCredit(tx, storeId, leads * store.leadPriceCents, adminId, undefined, now);

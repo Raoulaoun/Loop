@@ -8,6 +8,7 @@ import { lockStore, type Tx } from "@/lib/tx";
 import { queueMessage } from "@/lib/whatsapp";
 import { getStoreMoney } from "./balance";
 import { ownerPhones, refreshStoreState } from "./store-state";
+import { getChristmasWindow, inChristmasCohort, phaseOf } from "@/lib/christmas";
 
 // Rule 9 (top-ups, founding credit, adjustments) and rule 10 (credit expiry).
 
@@ -218,11 +219,19 @@ export async function addFoundingCredit(
   tx: Tx,
   storeId: string,
   cents: number,
-  adminId: string,
+  adminId: string | null, // null when the christmas job grants it after the window
   note?: string,
   now = new Date(),
 ) {
   if (cents <= 0) throw new AppError("AMOUNT_INVALID");
+  // Christmas offer: no founding credit inside the window, nor ever for the Christmas cohort.
+  if (phaseOf(await getChristmasWindow(tx), now) === "during")
+    throw new AppError("INVALID_INPUT", "Founding credit starts after the Christmas offer ends.");
+  if (await inChristmasCohort(tx, storeId))
+    throw new AppError(
+      "INVALID_INPUT",
+      "This store got free Christmas leads, so it has no founding credit.",
+    );
   await lockStore(tx, storeId);
   const store = await tx.store.findUniqueOrThrow({ where: { id: storeId } });
   const leads = Math.floor(cents / store.leadPriceCents);

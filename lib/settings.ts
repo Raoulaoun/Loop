@@ -15,6 +15,10 @@ export const settingSchemas = {
   topupPacks: z.array(pack),
   // Founding stores start with this many free leads, at their own lead price.
   foundingCreditLeads: z.number().int().nonnegative(),
+  // Christmas launch offer: every lead is free from firstDay to lastDay (Beirut days, inclusive).
+  christmasWindow: z
+    .object({ firstDay: z.iso.date(), lastDay: z.iso.date() })
+    .refine((w) => w.firstDay <= w.lastDay, "The last day must be on or after the first day."),
   // Creator partners: share of net member revenue, and for how many months.
   partnerShareBps: z.number().int().min(0).max(10_000),
   partnerMonths: z.number().int().positive(),
@@ -49,6 +53,7 @@ export const settingDefaults: { [K in SettingKey]: SettingValue<K> } = {
     { payCents: 25_000, creditCents: 29_000 },
   ],
   foundingCreditLeads: 20,
+  christmasWindow: { firstDay: "2026-12-07", lastDay: "2026-12-28" },
   partnerShareBps: 2_500,
   partnerMonths: 12,
   introducerShareBps: 1_000, // spec default "10% of cash top-ups for 12 months"; open decision
