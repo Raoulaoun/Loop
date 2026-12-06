@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { checkCode, requestCode } from "@/lib/auth/verification";
 import { db } from "@/lib/db";
 import { normalizePhone } from "@/lib/phone";
+import { devProvider } from "@/lib/whatsapp/dev";
 
 describe("phone numbers", () => {
   it("normalises Lebanese numbers to E.164", () => {
@@ -64,6 +65,18 @@ describe("sign-in codes", () => {
     await expect(requestCode("+99996171000200", "9.9.9.9")).rejects.toMatchObject({
       code: "RATE_LIMITED",
     });
+  });
+
+  it("a code WhatsApp couldn't send doesn't count towards the hourly limit", async () => {
+    const phone = "+99970000009";
+    const spy = vi.spyOn(devProvider, "sendTemplate").mockRejectedValue(new Error("402"));
+    for (let i = 0; i < 3; i++)
+      await expect(requestCode(phone, null)).rejects.toMatchObject({
+        code: "WHATSAPP_UNAVAILABLE",
+      });
+    spy.mockRestore();
+    expect(await db.phoneVerification.count({ where: { phone } })).toBe(0);
+    await expect(requestCode(phone, null)).resolves.toMatchObject({ phone });
   });
 
   it("refuses blocked users", async () => {

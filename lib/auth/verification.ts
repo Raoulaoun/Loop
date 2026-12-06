@@ -36,8 +36,8 @@ export async function requestCode(rawPhone: string, ip: string | null, now = new
   if (blocked?.blockedAt) throw new AppError("USER_BLOCKED");
 
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
-  const messageId = await db.$transaction(async (tx) => {
-    await tx.phoneVerification.create({
+  const { verificationId, messageId } = await db.$transaction(async (tx) => {
+    const v = await tx.phoneVerification.create({
       data: {
         phone,
         ip,
@@ -46,11 +46,16 @@ export async function requestCode(rawPhone: string, ip: string | null, now = new
         createdAt: now,
       },
     });
-    return queueMessage(tx, { to: phone, template: "auth_code", vars: { code } });
+    const messageId = await queueMessage(tx, { to: phone, template: "auth_code", vars: { code } });
+    return { verificationId: v.id, messageId };
   });
   await dispatch([messageId]);
   const sent = await db.message.findUnique({ where: { id: messageId }, select: { status: true } });
-  if (sent?.status === "FAILED") throw new AppError("WHATSAPP_UNAVAILABLE");
+  if (sent?.status === "FAILED") {
+    // The code never left: don't let it count towards the hourly limit.
+    await db.phoneVerification.delete({ where: { id: verificationId } });
+    throw new AppError("WHATSAPP_UNAVAILABLE");
+  }
 
   const showCode = isDevProvider() && process.env.NODE_ENV !== "production";
   return { phone, devCode: showCode ? code : undefined };
