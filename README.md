@@ -204,7 +204,6 @@ Still needing your accounts or real phones (milestone 10):
 - Replace the Bird API key that was shared in chat, then connect Loop's own WhatsApp number (`WHATSAPP_FROM`) and get the ten templates in `docs/whatsapp-templates.md` approved.
 - Postgres backups: Railway → Postgres → Backups (needs the Pro plan), and a backup of the `loop-volume` volume that holds store photos.
 - Privacy policy and terms (`/privacy`, `/terms`) reviewed by a lawyer: the current text is a draft.
-- Bird's webhook URL changed to `https://www.loopcard.me/api/whatsapp/webhook`.
 - The launch run-through on production with real phones: a store signs up, gets approved, tops up; a member joins through a partner link, claims, opts in; the store validates; the partner sees the earning after month end.
 
 ## Project layout
