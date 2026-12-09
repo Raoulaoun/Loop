@@ -26,13 +26,13 @@ async function readyStore() {
 }
 
 describe("store setup and review (milestones 6 and 7)", () => {
-  it("lists five steps and refuses to submit until all are done", async () => {
+  it("lists the checklist and refuses to submit until all is done", async () => {
     const { store, owner } = await makeStore({ status: "SETTING_UP" });
     await db.store.update({ where: { id: store.id }, data: { liveAt: null } });
     const steps = await setupSteps(db, store.id);
-    expect(steps).toHaveLength(5);
-    // Receipts default to WhatsApp, so the business step starts done.
-    expect(steps.filter((s) => s.done).map((s) => s.key)).toEqual(["account", "business"]);
+    expect(steps).toHaveLength(6);
+    // Receipts default to WhatsApp; the test store already says how it sells.
+    expect(steps.filter((s) => s.done).map((s) => s.key)).toEqual(["account", "sell", "business"]);
     await expect(submitStore(store.id, owner.id)).rejects.toMatchObject({
       code: "SETUP_INCOMPLETE",
     });

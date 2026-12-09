@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { businessAction, submitStoreAction } from "@/app/actions/store";
-import { ActionForm, SubmitButton } from "@/components/forms";
-import { Card, Field, Input, Notice, PageTitle, Progress } from "@/components/ui";
+import { businessAction, sellTypeAction, submitStoreAction } from "@/app/actions/store";
+import { ActionForm, FieldError, SubmitButton } from "@/components/forms";
+import { Card, Field, Input, Notice, PageTitle, Pills } from "@/components/ui";
 import { requireStore } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { setupSteps } from "@/lib/stores/setup";
+import { SELL_TYPES } from "@/lib/stores/signup";
 import { ReceiptsChoice } from "@/components/receipts";
 
 export const metadata: Metadata = { title: "Get your store live" };
 
 /** Board B · Get your store live. */
 export default async function SetupPage() {
-  const { store: s } = await requireStore({ next: "/store/setup" });
+  const { store: s, user } = await requireStore({ next: "/store/setup" });
   const store = await db.store.findUniqueOrThrow({ where: { id: s.id } });
   if (store.status === "LIVE" || store.status === "PAUSED") redirect("/store");
   const steps = await setupSteps(db, store.id);
@@ -27,13 +27,8 @@ export default async function SetupPage() {
     <>
       <PageTitle
         title="Get your store live"
-        sub={`${done} of ${steps.length} done. We review every store before it goes live, usually within a day.`}
+        sub="We review every store before it goes live, usually within a day."
       />
-      {store.status === "IN_REVIEW" && (
-        <Notice tone="ok">
-          Your store is in review. We&apos;ll message you on WhatsApp when it&apos;s live.
-        </Notice>
-      )}
       {store.status === "SUSPENDED" && (
         <Notice tone="error">
           This store wasn&apos;t approved{lastReview?.note ? `: ${lastReview.note}` : "."} Contact
@@ -45,34 +40,15 @@ export default async function SetupPage() {
           We asked for changes: {lastReview.note}. Update your store and send it again.
         </Notice>
       )}
-      <Card className="flex flex-col gap-4">
-        <Progress value={done} max={steps.length} />
-        <ol className="divide-mint-line flex flex-col divide-y">
-          {steps.map((step, i) => (
-            <li key={step.key} className="flex items-center gap-4 py-4">
-              <span
-                className={
-                  step.done
-                    ? "bg-emerald flex size-8 shrink-0 items-center justify-center rounded-full text-sm text-white"
-                    : "border-mint-edge text-muted flex size-8 shrink-0 items-center justify-center rounded-full border text-sm"
-                }
-                aria-hidden
-              >
-                {step.done ? "✓" : i + 1}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="font-medium">{step.title}</p>
-                <p className="text-muted text-sm">{step.hint}</p>
-              </div>
-              {!step.done && store.status === "SETTING_UP" && step.key !== "business" && (
-                <Link href={step.href} className="text-sm font-medium">
-                  Start
-                </Link>
-              )}
-              <span className="sr-only">{step.done ? "Done" : "To do"}</span>
-            </li>
-          ))}
-        </ol>
+      <Card id="how" className="flex scroll-mt-6 flex-col gap-4">
+        <h2 className="text-lg font-medium">How do customers buy from you?</h2>
+        <ActionForm action={sellTypeAction} className="flex flex-col gap-4">
+          <Pills name="sellType" options={SELL_TYPES} defaultValue={store.sellType ?? undefined} />
+          <FieldError name="sellType" />
+          <div>
+            <SubmitButton variant="secondary">Save</SubmitButton>
+          </div>
+        </ActionForm>
       </Card>
 
       <Card id="business" className="flex scroll-mt-6 flex-col gap-4">
@@ -83,6 +59,9 @@ export default async function SetupPage() {
             email={store.invoiceEmail}
             value={store.receiptsBy}
           />
+          <Field label="Your name" htmlFor="ownerName" optional>
+            <Input id="ownerName" name="ownerName" defaultValue={user.name ?? ""} maxLength={80} />
+          </Field>
           <Field label="Commercial registration number" htmlFor="registrationNo" optional>
             <Input
               id="registrationNo"

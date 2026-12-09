@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Eyebrow, FeatureIcon, H1, H2, Photo, WRAP } from "@/components/marketing";
 import { SiteFooter, SiteHeader } from "@/components/shells";
 import { buttonClass, ButtonLink, cx, inputClass } from "@/components/ui";
@@ -8,6 +7,7 @@ import { appNow } from "@/lib/clock";
 import { db } from "@/lib/db";
 import { usd } from "@/lib/money";
 import { listVisiblePerks } from "@/lib/perks/queries";
+import { PERK_EXPLAINER } from "@/lib/stores/signup";
 import { getAllSettings } from "@/lib/settings";
 
 export const metadata: Metadata = { title: "Loop for stores" };
@@ -123,7 +123,7 @@ export default async function ForStoresPage() {
                 </p>
               )}
               <div className="mt-8 flex flex-wrap gap-3">
-                <ButtonLink href="#apply" variant="lime" size="lg" className="text-[17px]">
+                <ButtonLink href="/store/signup" variant="lime" size="lg" className="text-[17px]">
                   Become a partner
                 </ButtonLink>
                 {sample && (
@@ -296,85 +296,31 @@ export default async function ForStoresPage() {
                 Tell us about your store. Next you confirm your number on WhatsApp and set up your
                 page; we review it within a day.
               </p>
-              <p className="text-mint-soft mt-6 text-sm">
-                Already a partner?{" "}
-                <Link href="/signin" className="text-lime hover:text-white">
-                  Sign in
-                </Link>
-              </p>
             </div>
-            <form
-              action="/store/signup"
-              method="get"
-              className="text-ink flex flex-col gap-4 rounded-[28px] bg-white p-7"
-            >
-              <FormField label="Store name" id="fs-store">
-                <input
-                  id="fs-store"
-                  name="storeName"
-                  required
-                  maxLength={60}
-                  className={inputClass}
-                />
-              </FormField>
-              <FormField label="Category" id="fs-cat">
-                <select
-                  id="fs-cat"
-                  name="categoryId"
-                  required
-                  defaultValue=""
-                  className={inputClass}
-                >
-                  <option value="" disabled>
-                    Pick one
-                  </option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </FormField>
-              <FormField label="Instagram or website" id="fs-link">
-                <input id="fs-link" name="link" maxLength={200} className={inputClass} />
-              </FormField>
-              <FormField label="Your WhatsApp number" id="fs-phone">
-                <input
-                  id="fs-phone"
-                  name="phone"
-                  type="tel"
-                  inputMode="tel"
-                  placeholder="+961"
-                  className={inputClass}
-                />
-              </FormField>
-              <button className={cx(buttonClass("primary", "lg", true), "mt-1 text-[17px]")}>
-                Apply to join
-              </button>
-            </form>
+            <div className="text-ink flex flex-col items-start justify-center gap-4 rounded-[28px] bg-white p-7">
+              <ol className="flex flex-col gap-3 text-[16px]">
+                {[
+                  "Your store name, category and WhatsApp number",
+                  "A code on WhatsApp to confirm it's you",
+                  "Your store panel: add a logo, photos and a perk",
+                ].map((t, i) => (
+                  <li key={t} className="flex items-center gap-3">
+                    <span className="bg-mint text-emerald flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-medium">
+                      {i + 1}
+                    </span>
+                    {t}
+                  </li>
+                ))}
+              </ol>
+              <p className="text-muted text-[15px]">{PERK_EXPLAINER}</p>
+              <ButtonLink href="/store/signup" size="lg" full className="text-[17px]">
+                Become a partner
+              </ButtonLink>
+            </div>
           </div>
         </section>
       </main>
       <SiteFooter variant="stores" />
     </>
-  );
-}
-
-function FormField({
-  label,
-  id,
-  children,
-}: {
-  label: string;
-  id: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
-      {children}
-    </div>
   );
 }

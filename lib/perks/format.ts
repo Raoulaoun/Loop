@@ -27,7 +27,8 @@ export const VALID_WHERE_TEXT = {
 } as const;
 
 /** "How to use your code here", from how the store sells. */
-export function howToUse(sellType: "ONLINE" | "SOCIAL" | "PHYSICAL"): string {
+export function howToUse(sellType: "ONLINE" | "SOCIAL" | "PHYSICAL" | null): string {
+  if (!sellType) return "Show or send your Loop code when you buy.";
   if (sellType === "ONLINE") return "Order on their website and enter your Loop code at checkout.";
   if (sellType === "SOCIAL")
     return "Send your Loop code with your order in their Instagram or WhatsApp DMs.";

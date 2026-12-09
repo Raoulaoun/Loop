@@ -1,10 +1,10 @@
 import { AppError } from "@/lib/errors";
-import type { ReceiptChannel } from "@/lib/generated/prisma/client";
+import type { ReceiptChannel, SellType } from "@/lib/generated/prisma/client";
 import { transaction, type Tx } from "@/lib/tx";
 import { openReview } from "./content";
-import { receiptsInput } from "./signup";
+import { PERK_EXPLAINER, receiptsInput } from "./signup";
 
-// Board B · Get your store live: five steps, then submit for review.
+// Board B · Get your store live: the checklist, then submit for review.
 
 export type SetupStep = { key: string; title: string; done: boolean; href: string; hint: string };
 
@@ -34,6 +34,13 @@ export async function setupSteps(client: Pick<Tx, "store">, storeId: string): Pr
       hint: "A short description and where to find you.",
     },
     {
+      key: "sell",
+      title: "Say how customers buy from you",
+      done: !!store.sellType,
+      href: "/store/setup#how",
+      hint: "Online, on Instagram or WhatsApp, or in your shop. Tells members how to use their code.",
+    },
+    {
       key: "photos",
       title: "Add your logo",
       done: store.photos.some((ph) => ph.kind === "LOGO"),
@@ -45,7 +52,7 @@ export async function setupSteps(client: Pick<Tx, "store">, storeId: string): Pr
       title: "Create your first perk",
       done: store.perks.length > 0,
       href: "/store/perks",
-      hint: "A discount or a free item for Loop members.",
+      hint: PERK_EXPLAINER,
     },
     {
       key: "business",
@@ -57,10 +64,23 @@ export async function setupSteps(client: Pick<Tx, "store">, storeId: string): Pr
   ];
 }
 
-/** Save business details (setup step 5). */
+/** How customers buy (online, Instagram/WhatsApp or a shop): drives "how to use your code". */
+export async function setSellType(storeId: string, sellType: SellType) {
+  return transaction(async (tx) => {
+    await tx.store.update({ where: { id: storeId }, data: { sellType } });
+  });
+}
+
+/** Save business details. */
 export async function updateBusiness(
   storeId: string,
-  input: { receiptsBy: ReceiptChannel; invoiceEmail?: string; registrationNo?: string },
+  input: {
+    receiptsBy: ReceiptChannel;
+    invoiceEmail?: string;
+    registrationNo?: string;
+    ownerName?: string;
+  },
+  userId?: string,
 ) {
   const receipts = receiptsInput(input.receiptsBy, input.invoiceEmail, "invoiceEmail");
   return transaction(async (tx) => {
@@ -71,6 +91,8 @@ export async function updateBusiness(
         registrationNo: input.registrationNo?.trim() || null,
       },
     });
+    const name = input.ownerName?.trim().replace(/\s+/g, " ");
+    if (userId && name) await tx.user.update({ where: { id: userId }, data: { name } });
   });
 }
 

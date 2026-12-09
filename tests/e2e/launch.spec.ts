@@ -49,18 +49,20 @@ test("launch run-through", async ({ browser }) => {
     await browser.newContext({ viewport: { width: 1280, height: 900 } })
   ).newPage();
   watch(store);
-  await store.goto(`/store/signup?storeName=${encodeURIComponent(STORE)}&ownerName=Rana%20T`);
+  await store.goto(`/store/signup?storeName=${encodeURIComponent(STORE)}`);
   await store.fill("#phone", STORE_PHONE);
   const fashion = await store
     .locator("#categoryId option", { hasText: "Fashion and Beauty" })
     .getAttribute("value");
   await store.selectOption("#categoryId", fashion!);
-  await store.click("text=Online store");
-  await store.check("input[name=terms]");
-  await store.click('button:has-text("Send my code")');
+  await store.click('button:has-text("Create my store")');
   await store.waitForURL("**/store/signup/verify");
   await enterCode(store);
   await store.waitForURL("**/store/setup");
+  await expect(store.getByText("Your store page is not live yet")).toBeVisible();
+  await store.locator("#how").getByText("Online store").click();
+  await store.locator("#how").getByRole("button", { name: "Save" }).click();
+  await expect(store.locator("#how").getByText("Saved.")).toBeVisible();
 
   await store.goto("/store/page");
   await store.fill("#about", "Handmade bags from Beirut.");
@@ -91,7 +93,7 @@ test("launch run-through", async ({ browser }) => {
   await expect(store.getByText("Saved.")).toBeVisible();
   await store.reload();
   await store.click('button:has-text("Send for review")');
-  await expect(store.getByText("Your store is in review")).toBeVisible();
+  await expect(store.getByText("We're checking your page")).toBeVisible();
 
   // 2 · Admin approves it (no founding credit: the store pays its own way).
   const admin = await signIn(browser, ADMIN);

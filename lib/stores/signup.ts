@@ -1,7 +1,9 @@
 import { slugify, normalizePartnerCode } from "@/lib/codes";
-import { AppError } from "@/lib/errors";
+import { AppError, ERROR_MESSAGES } from "@/lib/errors";
 import type { ReceiptChannel, SellType } from "@/lib/generated/prisma/client";
-import { transaction } from "@/lib/tx";
+import { db } from "@/lib/db";
+import { normalizePhone } from "@/lib/phone";
+import { transaction, type Tx } from "@/lib/tx";
 
 export const SELL_TYPES: { value: SellType; label: string }[] = [
   { value: "ONLINE", label: "Online store" },
@@ -38,45 +40,58 @@ export function splitLink(link: string | undefined): { website?: string; instagr
   return { website: /^https?:\/\//i.test(s) ? s : `https://${s}` };
 }
 
+export const PERK_EXPLAINER =
+  "A perk is a deal only Loop members get, like 10% off your first order.";
+
+/** Unverified sign-ups per IP and hour (the same limit as WhatsApp codes). */
+const MAX_SIGNUPS_PER_IP_PER_HOUR = 10;
+
+async function freeSlug(tx: Tx, name: string, exceptId?: string) {
+  const base = slugify(name) || "store";
+  let slug = base;
+  for (let i = 2; ; i++) {
+    const taken = await tx.store.findUnique({ where: { slug } });
+    if (!taken || taken.id === exceptId) return slug;
+    slug = `${base}-${i}`;
+  }
+}
+
 /**
- * Create a store for a verified user (store sign-up, step 1). The user becomes
- * its owner. The introducer code is kept as typed and linked when it matches an
- * approved store introducer.
+ * Store sign-up, step 1 (/store/signup): save the store right away as UNVERIFIED with the
+ * name, category, WhatsApp number, link and the time the partner terms were accepted. No
+ * owner is linked until the number is confirmed (verifyStoreSignup), so typing someone
+ * else's number never puts a store in their panel. The same number signing up again, or
+ * "Change number" on the code screen (`replaceId`), updates the same record.
  */
-export async function createStore(
-  userId: string,
+export async function startStoreSignup(
   input: {
     storeName: string;
-    ownerName: string;
-    email?: string;
-    receiptsBy?: ReceiptChannel;
     categoryId: string;
+    phone: string;
     link?: string;
-    sellType: SellType;
-    introducerCode?: string;
+    introducerCode?: string | null;
+    replaceId?: string | null;
+    ip?: string | null;
   },
+  now = new Date(),
 ) {
   const name = input.storeName.trim().replace(/\s+/g, " ").slice(0, 60);
   if (!name)
     throw new AppError("INVALID_INPUT", undefined, {
       fields: { storeName: "Add your store's name." },
     });
-
-  const receipts = receiptsInput(input.receiptsBy, input.email);
+  const phone = normalizePhone(input.phone);
+  if (!phone)
+    throw new AppError("PHONE_INVALID", undefined, {
+      fields: { phone: ERROR_MESSAGES.PHONE_INVALID },
+    });
 
   return transaction(async (tx) => {
-    const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
-    if (!user.verifiedAt) throw new AppError("NOT_SIGNED_IN");
     const category = await tx.category.findUnique({ where: { id: input.categoryId } });
     if (!category)
       throw new AppError("INVALID_INPUT", undefined, {
         fields: { categoryId: "Pick a category." },
       });
-
-    let slug = slugify(name);
-    for (let i = 2; await tx.store.findUnique({ where: { slug } }); i++)
-      slug = `${slugify(name)}-${i}`;
-
     const code = input.introducerCode ? normalizePartnerCode(input.introducerCode) : "";
     const introducer = code ? await tx.partner.findUnique({ where: { code } }) : null;
     const introducerId =
@@ -84,27 +99,143 @@ export async function createStore(
         ? introducer.id
         : null;
 
-    await tx.user.update({
-      where: { id: userId },
-      data: {
-        name: user.name ?? (input.ownerName.trim() || null),
-        email: user.email ?? (input.email?.trim() || null),
-        roles: user.roles.includes("STORE_OWNER") ? user.roles : [...user.roles, "STORE_OWNER"],
-      },
-    });
+    const existing =
+      (input.replaceId
+        ? await tx.store.findFirst({ where: { id: input.replaceId, status: "UNVERIFIED" } })
+        : null) ??
+      (await tx.store.findFirst({
+        where: { signupPhone: phone, status: "UNVERIFIED" },
+        orderBy: { createdAt: "desc" },
+      }));
+    const data = {
+      name,
+      categoryId: category.id,
+      leadPriceCents: category.leadPriceCents,
+      signupPhone: phone,
+      termsAcceptedAt: now,
+      introducerId,
+      introducerCode: code || null,
+    };
+    const profile = { ...splitLink(input.link), whatsapp: phone };
+    if (existing) {
+      return tx.store.update({
+        where: { id: existing.id },
+        data: {
+          ...data,
+          slug: await freeSlug(tx, name, existing.id),
+          profile: {
+            upsert: {
+              create: profile,
+              update: {
+                website: profile.website ?? null,
+                instagram: profile.instagram ?? null,
+                whatsapp: phone,
+              },
+            },
+          },
+        },
+      });
+    }
+    if (input.ip) {
+      const hourAgo = new Date(now.getTime() - 3_600_000);
+      const recent = await tx.phoneVerification.count({
+        where: { ip: input.ip, createdAt: { gt: hourAgo } },
+      });
+      if (recent >= MAX_SIGNUPS_PER_IP_PER_HOUR) throw new AppError("RATE_LIMITED");
+    }
     return tx.store.create({
       data: {
-        slug,
-        name,
-        categoryId: category.id,
-        sellType: input.sellType,
-        leadPriceCents: category.leadPriceCents,
-        ...receipts,
-        introducerId,
-        introducerCode: code || null,
-        users: { create: { userId, role: "STORE_OWNER" } },
-        profile: { create: { ...splitLink(input.link), whatsapp: user.phone } },
+        ...data,
+        slug: await freeSlug(tx, name),
+        status: "UNVERIFIED",
+        createdAt: now,
+        profile: { create: profile },
       },
     });
   });
+}
+
+/**
+ * Store sign-up, step 2: the code for the store's number was confirmed by `userId`. The store
+ * moves to SETTING_UP, the user becomes its owner and the panel opens. Safe to repeat.
+ */
+export async function verifyStoreSignup(storeId: string, userId: string, now = new Date()) {
+  return transaction(async (tx) => {
+    const [store, user] = await Promise.all([
+      tx.store.findUnique({ where: { id: storeId }, include: { users: true } }),
+      tx.user.findUniqueOrThrow({ where: { id: userId } }),
+    ]);
+    if (!store) throw new AppError("STORE_NOT_FOUND");
+    if (store.users.some((u) => u.userId === userId)) return store;
+    if (store.status !== "UNVERIFIED" || !user.verifiedAt || user.phone !== store.signupPhone)
+      throw new AppError("FORBIDDEN");
+    await tx.user.update({
+      where: { id: userId },
+      data: {
+        name: user.name ?? store.name,
+        roles: user.roles.includes("STORE_OWNER") ? user.roles : [...user.roles, "STORE_OWNER"],
+      },
+    });
+    return tx.store.update({
+      where: { id: storeId },
+      data: {
+        status: "SETTING_UP",
+        verifiedAt: now,
+        users: { create: { userId, role: "STORE_OWNER" } },
+      },
+    });
+  });
+}
+
+export type SignupStatus = "unverified" | "verified" | "live";
+
+/** Admin sign-ups list: unverified, verified (setting up, in review or suspended) or live (live or paused). */
+export function signupStatus(status: string): SignupStatus {
+  if (status === "UNVERIFIED") return "unverified";
+  if (status === "LIVE" || status === "PAUSED") return "live";
+  return "verified";
+}
+
+export const SIGNUP_STATUS_WHERE = {
+  unverified: { status: "UNVERIFIED" as const },
+  verified: { status: { in: ["SETTING_UP" as const, "IN_REVIEW" as const, "SUSPENDED" as const] } },
+  live: { status: { in: ["LIVE" as const, "PAUSED" as const] } },
+};
+
+/** Admin · Store sign-ups: every store from sign-up on, newest first, optionally by status. */
+export async function listSignups(status?: SignupStatus) {
+  const stores = await db.store.findMany({
+    where: { demo: false, ...(status ? SIGNUP_STATUS_WHERE[status] : {}) },
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      status: true,
+      signupPhone: true,
+      createdAt: true,
+      verifiedAt: true,
+      liveAt: true,
+      category: { select: { name: true } },
+      photos: { where: { kind: "LOGO", reviewStatus: { not: "REJECTED" } }, select: { id: true } },
+      users: {
+        where: { role: "STORE_OWNER" },
+        select: { user: { select: { phone: true } } },
+        take: 1,
+      },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  return stores.map((s) => ({
+    id: s.id,
+    name: s.name,
+    slug: s.slug,
+    storeStatus: s.status,
+    status: signupStatus(s.status),
+    phone: s.signupPhone ?? s.users[0]?.user.phone ?? null,
+    category: s.category.name,
+    hasLogo: s.photos.length > 0,
+    createdAt: s.createdAt,
+    verifiedAt: s.verifiedAt,
+    liveAt: s.liveAt,
+  }));
 }

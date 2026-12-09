@@ -46,7 +46,11 @@ export default async function StorePage({ params }: PageProps<"/s/[storeSlug]">)
   const profile = store.profile;
   const perks = store.perks.filter((p) => visible.has(p.id) || claimed.has(p.id));
   const saved = await db.claim.count({ where: { storeId: store.id, status: "USED" } });
-  const sub = [store.category.name, SELL_TEXT[store.sellType], areaText(profile?.area)]
+  const sub = [
+    store.category.name,
+    store.sellType && SELL_TEXT[store.sellType],
+    areaText(profile?.area),
+  ]
     .filter(Boolean)
     .join(" • ");
   const find = [

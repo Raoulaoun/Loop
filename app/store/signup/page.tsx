@@ -1,32 +1,40 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { storeSignupAction } from "@/app/actions/auth";
-import { AuthShell, PhoneInput, SignedInAs, StepLabel } from "@/components/auth";
-import { ReceiptsChoice } from "@/components/receipts";
+import { AuthShell, PhoneInput, SignedInAs } from "@/components/auth";
 import { ActionForm, FieldError, SubmitButton } from "@/components/forms";
-import { Checkbox, Field, Input, Notice, Pills, Select } from "@/components/ui";
+import { LogoPicker } from "@/components/logo-picker";
+import { Field, Input, Notice, Select } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { usd } from "@/lib/money";
-import { SELL_TYPES } from "@/lib/stores/signup";
+import { getPending } from "@/lib/pending";
+import { PERK_EXPLAINER } from "@/lib/stores/signup";
 
-export const metadata: Metadata = { title: "Create your store account" };
+export const metadata: Metadata = { title: "Create your store" };
 
 const one = (v: string | string[] | undefined) => [v].flat()[0] ?? "";
 
-/** Board A · Create store account. */
+/** Store sign-up: one short page, then a WhatsApp code, then the store panel. */
 export default async function StoreSignupPage({ searchParams }: PageProps<"/store/signup">) {
   const sp = await searchParams;
-  const [user, categories] = await Promise.all([
+  const [user, categories, pending] = await Promise.all([
     getCurrentUser(),
     db.category.findMany({ orderBy: { name: "asc" } }),
+    getPending(),
   ]);
   const owned = user?.stores.filter((s) => s.role === "STORE_OWNER") ?? [];
-  // Back here after "Use another number", keeping what came from /for-stores.
-  const keep = new URLSearchParams();
-  for (const k of ["storeName", "categoryId", "link", "code"])
-    if (one(sp[k])) keep.set(k, one(sp[k]));
-  const here = `/store/signup${keep.size ? `?${keep}` : ""}`;
+  // "Change number" from the code screen: the same store, waiting for its code.
+  const waiting =
+    one(sp.change) && pending?.purpose === "store" && pending.store
+      ? await db.store.findFirst({
+          where: { id: pending.store.storeId, status: "UNVERIFIED" },
+          include: { profile: true },
+        })
+      : null;
+  const link = waiting
+    ? (waiting.profile?.website ??
+      (waiting.profile?.instagram ? `@${waiting.profile.instagram}` : ""))
+    : one(sp.link);
 
   return (
     <AuthShell
@@ -44,17 +52,20 @@ export default async function StoreSignupPage({ searchParams }: PageProps<"/stor
         ),
       }}
     >
-      <StepLabel>Step 1 of 2</StepLabel>
-      <h1 className="mt-1 text-[28px] leading-tight font-medium">Create your store account</h1>
+      <h1 className="text-[28px] leading-tight font-medium">
+        {waiting ? "Change your number" : "Create your store"}
+      </h1>
       <p className="text-muted mt-2 mb-6 text-[15px]">
-        Free to list. You only pay for leads, from a prepaid balance.
+        {waiting
+          ? "Fix the number and we'll send a new code."
+          : "Takes a minute. We confirm your number on WhatsApp, then you're in your store panel."}
       </p>
       {user && (
         <SignedInAs
           name={user.name}
           phone={user.phone}
-          next={here}
-          what="The store will be added to this account and its WhatsApp number."
+          next="/store/signup"
+          what="The store will use this account and its WhatsApp number."
           className="mb-5"
         />
       )}
@@ -65,87 +76,76 @@ export default async function StoreSignupPage({ searchParams }: PageProps<"/stor
         </Notice>
       )}
       <ActionForm action={storeSignupAction} className="flex flex-col gap-4">
+        {waiting && <input type="hidden" name="replaceId" value={waiting.id} />}
         <Field label="Store name" htmlFor="storeName">
           <Input
             id="storeName"
             name="storeName"
-            defaultValue={one(sp.storeName)}
+            defaultValue={waiting?.name ?? one(sp.storeName)}
             maxLength={60}
+            autoComplete="organization"
             required
           />
           <FieldError name="storeName" />
         </Field>
-        <Field label="Your name" htmlFor="ownerName">
-          <Input
-            id="ownerName"
-            name="ownerName"
-            defaultValue={one(sp.ownerName) || (owned.length ? (user?.name ?? "") : "")}
-            maxLength={80}
+        <Field label="Category" htmlFor="categoryId">
+          <Select
+            id="categoryId"
+            name="categoryId"
+            defaultValue={waiting?.categoryId ?? one(sp.categoryId)}
             required
-          />
-          <FieldError name="ownerName" />
-        </Field>
-        {!user && <PhoneInput defaultValue={one(sp.phone)} />}
-        <ReceiptsChoice emailName="email" email={owned.length ? (user?.email ?? "") : ""} />
-        <Field label="Category" htmlFor="categoryId" hint="Sets your price per lead.">
-          <Select id="categoryId" name="categoryId" defaultValue={one(sp.categoryId)} required>
+          >
             <option value="" disabled>
               Pick one
             </option>
             {categories.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name} · {usd(c.leadPriceCents)} per lead
+                {c.name}
               </option>
             ))}
           </Select>
           <FieldError name="categoryId" />
         </Field>
-        <Field label="How do customers buy from you?">
-          <Pills name="sellType" options={SELL_TYPES} />
-          <FieldError name="sellType" />
-        </Field>
-        <Field label="Website or Instagram" htmlFor="link" optional>
+        {!user && <PhoneInput autoFocus={!!waiting} defaultValue={waiting ? "" : one(sp.phone)} />}
+        <LogoPicker />
+        <Field label="Instagram or website" htmlFor="link" optional>
           <Input
             id="link"
             name="link"
-            placeholder="yourstore.com or @yourstore"
-            defaultValue={one(sp.link)}
+            placeholder="@yourstore or yourstore.com"
+            defaultValue={link}
             maxLength={200}
+            autoCapitalize="none"
           />
         </Field>
-        <Field
-          label="Introduced by"
-          htmlFor="introducerCode"
-          optional
-          hint="The partner code of the agency or person who told you about Loop."
-        >
-          <Input
-            id="introducerCode"
-            name="introducerCode"
-            defaultValue={one(sp.code)}
-            autoCapitalize="characters"
-            maxLength={20}
-          />
-        </Field>
-        <Checkbox
-          name="terms"
-          label={
-            <>
-              I agree to the <Link href="/terms#partners">partner terms</Link>, including contacting
-              members one to one and only about my own offers.
-            </>
-          }
-        />
-        <FieldError name="terms" />
-        <SubmitButton full pendingText="Working…">
-          {user ? "Create store" : "Send my code"}
-        </SubmitButton>
-      </ActionForm>
-      {!user && (
-        <p className="text-muted mt-6 text-center text-sm">
-          Already on Loop? <Link href="/signin?next=/store/signup">Sign in first</Link>
+        <details className="text-[15px]" open={!!one(sp.code)}>
+          <summary className="text-emerald cursor-pointer">Have a partner code?</summary>
+          <Field
+            label="Partner code"
+            htmlFor="introducerCode"
+            optional
+            hint="From the agency or person who told you about Loop."
+          >
+            <Input
+              id="introducerCode"
+              name="introducerCode"
+              defaultValue={waiting?.introducerCode ?? one(sp.code)}
+              autoCapitalize="characters"
+              maxLength={20}
+            />
+          </Field>
+        </details>
+        <p className="bg-panel text-muted rounded-xl px-4 py-3 text-[15px]">
+          Next you add a perk. {PERK_EXPLAINER}
         </p>
-      )}
+        <SubmitButton full pendingText="Creating…">
+          {waiting ? "Send a new code" : "Create my store"}
+        </SubmitButton>
+        <p className="text-muted text-center text-[13px]">
+          By creating your store you agree to the <Link href="/terms#partners">partner terms</Link>,
+          including contacting members one to one and only about your own offers.
+        </p>
+      </ActionForm>
     </AuthShell>
   );
 }

@@ -30,6 +30,7 @@ enum MemberSourceType {
 }
 
 enum StoreStatus {
+  UNVERIFIED // signed up, WhatsApp code not confirmed yet (lib/stores/signup.ts); no owner linked
   SETTING_UP
   IN_REVIEW
   LIVE
@@ -281,8 +282,11 @@ model Store {
   name            String
   categoryId      String
   category        Category       @relation(fields: [categoryId], references: [id])
-  sellType        SellType
+  sellType        SellType? // set in the panel checklist; required before review
   status          StoreStatus    @default(SETTING_UP)
+  signupPhone     String? // number given at sign-up (E.164), kept for the admin sign-ups list
+  verifiedAt      DateTime? // WhatsApp code confirmed; the owner is linked from here
+  termsAcceptedAt DateTime? // "By creating your store you agree to the partner terms"
   pauseReason     PauseReason? // rule 6; set only while PAUSED
   leadPriceCents  Int // copied from category, editable by admin
   monthlyCapCents Int?
@@ -312,6 +316,7 @@ model Store {
 
   @@index([status])
   @@index([introducerId])
+  @@index([signupPhone])
 }
 
 model StoreUser {

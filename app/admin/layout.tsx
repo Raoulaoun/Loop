@@ -14,6 +14,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         { href: "/admin/payments", label: "Payments", badge: q.payments },
         { href: "/admin/flags", label: "Flagged leads", badge: q.flags },
         { href: "/admin/stores", label: "Stores" },
+        { href: "/admin/signups", label: "Store sign-ups" },
         { href: "/admin/members", label: "Members" },
         { href: "/admin/partners", label: "Partners", badge: q.applications },
         { href: "/admin/links", label: "Links" },

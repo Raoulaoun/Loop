@@ -7,10 +7,15 @@ export const metadata: Metadata = { title: "Verify your number" };
 
 export default async function VerifyPage() {
   const pending = await getPending();
-  if (!pending) redirect("/store/signup");
+  if (!pending || pending.purpose !== "store") redirect("/store/signup");
   return (
-    <AuthShell>
-      <VerifyStep pending={pending} back="/store/signup" />
+    <AuthShell back="/store/signup?change=1">
+      <VerifyStep
+        pending={pending}
+        back="/store/signup?change=1"
+        changeLabel="Change number"
+        resendAfter={30}
+      />
     </AuthShell>
   );
 }

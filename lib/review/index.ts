@@ -109,12 +109,22 @@ export async function decideReview(
       refId: item.refId,
       note,
     });
+    // A store going live hears where its page is (and to add credit if its perks wait for it).
+    let text = note ?? "";
+    if (item.kind === "STORE" && decision === "approve" && !text) {
+      const s = await tx.store.findUniqueOrThrow({ where: { id: storeId } });
+      const page = `${process.env.APP_URL ?? ""}/s/${s.slug}`;
+      text =
+        s.status === "LIVE"
+          ? `Your store page is live at ${page}`
+          : `Your store page is live at ${page}, add credit on the Balance page so members can claim your perk`;
+    }
     for (const to of await ownerPhones(tx, storeId))
       ids.push(
         await queueMessage(tx, {
           to,
           template: "store_review_result",
-          vars: { item: label, result: RESULT_TEXT[decision], note: note ?? "" },
+          vars: { item: label, result: RESULT_TEXT[decision], note: text },
         }),
       );
     return ids;

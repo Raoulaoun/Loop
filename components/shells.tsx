@@ -41,7 +41,7 @@ export async function SiteHeader({
         ? null
         : { href: "/join", label: "Get in the Loop" }
       : {
-          href: variant === "stores" ? "/for-stores#apply" : "/earn#apply",
+          href: variant === "stores" ? "/store/signup" : "/earn#apply",
           label: "Become a partner",
         };
   const linkCls = dark

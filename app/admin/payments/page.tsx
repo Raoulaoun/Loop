@@ -37,7 +37,11 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/admin/p
       orderBy: { confirmedAt: "desc" },
       take: 15,
     }),
-    db.store.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    db.store.findMany({
+      where: { status: { not: "UNVERIFIED" } },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
   ]);
   const method = (m: string) => PAYMENT_METHODS[m as keyof typeof PAYMENT_METHODS] ?? m;
 

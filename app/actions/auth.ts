@@ -1,12 +1,13 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { attempt, clientIp, parseForm, type FormState } from "@/lib/actions";
 import { checkCode, endSession, homeFor, requestCode, startSession } from "@/lib/auth";
 import { getCurrentUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import { AppError } from "@/lib/errors";
+import { AppError, ERROR_MESSAGES } from "@/lib/errors";
 import { joinLoop } from "@/lib/members/join";
 import {
   attributionCookies,
@@ -17,7 +18,10 @@ import {
   type Pending,
 } from "@/lib/pending";
 import { applyPartner } from "@/lib/partners/manage";
-import { createStore, receiptsInput } from "@/lib/stores/signup";
+import { STORE_COOKIE } from "@/lib/auth/guards";
+import { MAX_UPLOAD_BYTES, saveImage } from "@/lib/storage";
+import { addPhoto } from "@/lib/stores/content";
+import { startStoreSignup, verifyStoreSignup } from "@/lib/stores/signup";
 
 const VERIFY_PATH: Record<Pending["purpose"], string> = {
   signin: "/signin/verify",
@@ -99,44 +103,70 @@ export async function joinAction(_: FormState, form: FormData): Promise<FormStat
 
 const storeSignupSchema = z.object({
   storeName: z.string().trim().min(1, "Add your store's name.").max(60),
-  ownerName: z.string().trim().min(1, "Add your name.").max(80),
-  phone: z.string().optional(),
-  receiptsBy: z.enum(["WHATSAPP", "EMAIL"]).default("WHATSAPP"),
-  email: z.union([z.literal(""), z.email("Check the email address.")]).optional(),
   categoryId: z.string().min(1, "Pick a category."),
+  phone: z.string().optional(),
   link: z.string().trim().max(200).optional(),
-  sellType: z.enum(["ONLINE", "SOCIAL", "PHYSICAL"], {
-    message: "Pick how customers buy from you.",
-  }),
   introducerCode: z.string().trim().max(20).optional(),
-  terms: z.literal("on", { message: "Agree to the partner terms to continue." }),
+  replaceId: z.string().optional(),
 });
 
-/** /store/signup: create the store right away when signed in, otherwise verify the number first. */
+/** Optional logo from the sign-up form, checked before anything is saved. */
+function signupLogo(form: FormData): File | null {
+  const f = form.get("logo");
+  if (!(f instanceof File) || f.size === 0) return null;
+  if (!["image/jpeg", "image/png", "image/webp"].includes(f.type))
+    throw new AppError("PHOTO_TYPE", undefined, { fields: { logo: ERROR_MESSAGES.PHOTO_TYPE } });
+  if (f.size > MAX_UPLOAD_BYTES)
+    throw new AppError("PHOTO_TOO_LARGE", undefined, {
+      fields: { logo: ERROR_MESSAGES.PHOTO_TOO_LARGE },
+    });
+  return f;
+}
+
+async function openStore(storeId: string) {
+  (await cookies()).set(STORE_COOKIE, storeId, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+  });
+}
+
+/**
+ * /store/signup → "Create my store": save the store as unverified right away, then send the
+ * WhatsApp code. Signed in already: the number is confirmed, so the panel opens directly.
+ */
 export async function storeSignupAction(_: FormState, form: FormData): Promise<FormState> {
   return attempt(async () => {
     const d = parseForm(storeSignupSchema, form);
-    const store = {
-      storeName: d.storeName,
-      ownerName: d.ownerName,
-      email: d.email || undefined,
-      receiptsBy: d.receiptsBy,
-      categoryId: d.categoryId,
-      link: d.link || undefined,
-      sellType: d.sellType,
-      introducerCode: d.introducerCode || undefined,
-    };
-    receiptsInput(store.receiptsBy, store.email); // ask for a missing email before any code is sent
+    const logo = signupLogo(form);
     const me = await getCurrentUser();
-    if (me) {
-      await createStore(me.id, store);
-      redirect("/store/setup");
-    }
-    if (!d.phone)
+    if (!me && !d.phone?.trim())
       throw new AppError("INVALID_INPUT", undefined, {
         fields: { phone: "Enter your WhatsApp number." },
       });
-    await sendAndGo({ phone: d.phone, purpose: "store", store });
+    // "Change number" on the code screen edits the store that's waiting for its code.
+    const pending = await getPending();
+    const replaceId =
+      d.replaceId && pending?.purpose === "store" && pending.store?.storeId === d.replaceId
+        ? d.replaceId
+        : null;
+    const store = await startStoreSignup({
+      storeName: d.storeName,
+      categoryId: d.categoryId,
+      phone: me ? me.phone : d.phone!,
+      link: d.link || undefined,
+      introducerCode: d.introducerCode || (await attributionCookies()).linkCode,
+      replaceId,
+      ip: await clientIp(),
+    });
+    if (logo) await addPhoto(store.id, "LOGO", await saveImage(logo, `stores/${store.id}`, 800));
+    if (me) {
+      await verifyStoreSignup(store.id, me.id);
+      await openStore(store.id);
+      redirect("/store/setup");
+    }
+    await sendAndGo({ phone: store.signupPhone!, purpose: "store", store: { storeId: store.id } });
   });
 }
 
@@ -164,7 +194,8 @@ export async function verifyAction(_: FormState, form: FormData): Promise<FormSt
       });
       to = pending.next ?? "/perks";
     } else if (pending.purpose === "store" && pending.store) {
-      await createStore(user.id, pending.store);
+      await verifyStoreSignup(pending.store.storeId, user.id);
+      await openStore(pending.store.storeId);
       to = "/store/setup";
     } else if (pending.purpose === "partner" && pending.partner) {
       await applyPartner(user.id, pending.partner);

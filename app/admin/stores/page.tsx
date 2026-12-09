@@ -27,7 +27,7 @@ export default async function StoresPage({ searchParams }: PageProps<"/admin/sto
   const { start } = beirutMonthRange(now);
   const stores = await db.store.findMany({
     where: {
-      ...(status ? { status } : {}),
+      ...(status ? { status } : { status: { not: "UNVERIFIED" } }),
       ...(q ? { name: { contains: q, mode: "insensitive" } } : {}),
     },
     include: {

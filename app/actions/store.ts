@@ -24,7 +24,7 @@ import {
   type PerkInput,
 } from "@/lib/stores/content";
 import { updateStoreSettings } from "@/lib/stores/settings";
-import { submitStore, updateBusiness } from "@/lib/stores/setup";
+import { submitStore, setSellType, updateBusiness } from "@/lib/stores/setup";
 import { transaction } from "@/lib/tx";
 
 async function owner() {
@@ -70,17 +70,35 @@ export async function switchStoreAction(form: FormData) {
 
 export async function businessAction(_: FormState, form: FormData): Promise<FormState> {
   return attempt(async () => {
-    const { storeId } = await owner();
+    const { storeId, user } = await owner();
     const d = parseForm(
       z.object({
         receiptsBy: z.enum(["WHATSAPP", "EMAIL"]).default("WHATSAPP"),
         invoiceEmail: z.union([z.literal(""), z.email("Check the email address.")]).optional(),
         registrationNo: z.string().trim().max(40).optional(),
+        ownerName: z.string().trim().max(80).optional(),
       }),
       form,
     );
-    await updateBusiness(storeId, d);
+    await updateBusiness(storeId, d, user.id);
     revalidatePath("/store/setup");
+    return { status: "ok", message: "Saved." };
+  });
+}
+
+export async function sellTypeAction(_: FormState, form: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const { storeId } = await owner();
+    const { sellType } = parseForm(
+      z.object({
+        sellType: z.enum(["ONLINE", "SOCIAL", "PHYSICAL"], {
+          message: "Pick how customers buy from you.",
+        }),
+      }),
+      form,
+    );
+    await setSellType(storeId, sellType);
+    revalidatePath("/store", "layout");
     return { status: "ok", message: "Saved." };
   });
 }

@@ -124,7 +124,17 @@ const CONFIRM_LABEL = {
 } as const;
 
 /** Board 3 · Verify number. */
-export function VerifyStep({ pending, back }: { pending: Pending; back: string }) {
+export function VerifyStep({
+  pending,
+  back,
+  changeLabel = "Change",
+  resendAfter,
+}: {
+  pending: Pending;
+  back: string;
+  changeLabel?: string;
+  resendAfter?: number;
+}) {
   return (
     <div className="flex min-h-[calc(100dvh-7rem)] flex-col sm:min-h-0">
       <StepLabel>Step 2 of 2</StepLabel>
@@ -132,7 +142,7 @@ export function VerifyStep({ pending, back }: { pending: Pending; back: string }
       <p className="text-muted mt-2 text-[16px]">
         We sent a 6-digit code to {formatPhone(pending.phone)}.{" "}
         <Link href={back} className="underline underline-offset-2">
-          Change
+          {changeLabel}
         </Link>
       </p>
       {pending.devCode && (
@@ -149,7 +159,7 @@ export function VerifyStep({ pending, back }: { pending: Pending; back: string }
           <OtpInput />
           <FieldError name="code" />
         </div>
-        <ResendButton action={resendAction} />
+        <ResendButton action={resendAction} seconds={resendAfter} />
         <div className="bg-panel text-muted flex items-start gap-3 rounded-2xl p-4 text-[15px]">
           <svg
             viewBox="0 0 24 24"

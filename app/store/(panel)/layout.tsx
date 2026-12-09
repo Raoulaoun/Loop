@@ -7,6 +7,8 @@ import { getStoreMoney } from "@/lib/ledger";
 import { usd } from "@/lib/money";
 import { beirutMonthRange } from "@/lib/time";
 import { appNow } from "@/lib/clock";
+import { StoreLaunch } from "@/components/store-launch";
+import { setupSteps } from "@/lib/stores/setup";
 
 export default async function StoreLayout({ children }: LayoutProps<"/store">) {
   const { store, role, stores } = await requireStore({ ownerOnly: false });
@@ -29,6 +31,9 @@ export default async function StoreLayout({ children }: LayoutProps<"/store">) {
           { href: "/store/page", label: "Store page" },
           { href: "/store/balance", label: "Balance" },
         ];
+  // Until the store is approved, every page starts with its progress and checklist.
+  const launching = owner && (store.status === "SETTING_UP" || store.status === "IN_REVIEW");
+  const steps = launching ? await setupSteps(db, store.id) : null;
   const now = await appNow();
   const { start, end } = beirutMonthRange(now);
   const [money, leadsMonth, leadsTotal] = owner
@@ -105,6 +110,7 @@ export default async function StoreLayout({ children }: LayoutProps<"/store">) {
         </div>
       }
     >
+      {steps && <StoreLaunch status={store.status as "SETTING_UP" | "IN_REVIEW"} steps={steps} />}
       {children}
     </PanelFrame>
   );

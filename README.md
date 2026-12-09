@@ -186,6 +186,10 @@ Photos are re-encoded to WebP (max 5 MB upload). Two options:
 
 Without either, photos go to `.uploads/` in the container and are lost on each deploy.
 
+## Store sign-up
+
+Every "Become a partner" button opens `/store/signup`: store name, category, WhatsApp number, an optional logo and an optional Instagram or website. "Create my store" saves the store straight away as `UNVERIFIED` (with the number, the time and the partner terms accepted), then sends the WhatsApp code; no owner is linked until the code is confirmed (`lib/stores/signup.ts`). The code screen has "Resend code" after 30 seconds and "Change number". A confirmed code makes the store `SETTING_UP` and opens the panel, which shows the four stages and the "not live yet" checklist until the store is approved; approval sends the page link on WhatsApp. Admin → **Store sign-ups** lists every sign-up as unverified, verified or live, with a CSV export. An introducer's code comes from their link (`/for-stores?ref=CODE`) or the "Have a partner code?" field.
+
 ## Links and campaigns
 
 Admin → **Links** shows every shareable link: partner links (`/r/CODE`), member invite links (`/r/CODE`), shop links (`/join?shop=<slug>`) and Loop's own campaign links (`/go/<slug>`), with clicks, unique visitors, sign-ups, conversion, active members, paid leads and revenue for 7, 30, 90 days or all time. Click a link for its numbers per day. The rules live in `lib/links` (tests in `tests/rules/links.test.ts`).

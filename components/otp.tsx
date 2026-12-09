@@ -88,7 +88,7 @@ export function ResendButton({
           }
           className="text-emerald underline underline-offset-2"
         >
-          {busy ? "Sending…" : "Send a new code"}
+          {busy ? "Sending…" : "Resend code"}
         </button>
       )}
       {note?.message && (
