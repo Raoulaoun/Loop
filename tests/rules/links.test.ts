@@ -220,3 +220,12 @@ describe("API keys", () => {
     ).toEqual(["apikey.created", "apikey.revoked"]);
   });
 });
+
+describe("link redirects", () => {
+  it("are relative, so they keep the visitor's domain behind Railway's proxy", async () => {
+    const { redirectTo } = await import("@/lib/redirect");
+    expect(redirectTo("/?ref=BEIRUTDEALS").headers.get("location")).toBe("/?ref=BEIRUTDEALS");
+    expect(redirectTo("//evil.example").headers.get("location")).toBe("/");
+    expect(redirectTo("https://evil.example").headers.get("location")).toBe("/");
+  });
+});
