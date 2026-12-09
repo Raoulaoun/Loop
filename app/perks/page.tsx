@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PerkCard } from "@/components/perks";
+import { PerkCard, StoreAvatar, StoreCover } from "@/components/perks";
 import { Logo } from "@/components/logo";
 import { claimAction } from "@/app/actions/member";
 import { AutoSubmitSelect } from "@/components/auto-submit";
@@ -192,15 +192,6 @@ function where(p: PerkWithStore) {
   );
 }
 
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase();
-}
-
 type User = Awaited<ReturnType<typeof getCurrentUser>>;
 
 async function DesktopPerks({
@@ -338,9 +329,6 @@ async function DesktopPerks({
             <div className="mt-6 grid grid-cols-[1fr_340px] items-start gap-6">
               <div className="grid grid-cols-2 gap-4 xl:grid-cols-3">
                 {perks.map((p) => {
-                  const cover =
-                    p.store.photos.find((x) => x.kind === "COVER") ??
-                    p.store.photos.find((x) => x.kind === "GALLERY");
                   const on = p.id === selected?.id;
                   return (
                     <article
@@ -350,14 +338,7 @@ async function DesktopPerks({
                         on ? "border-emerald border-2" : "border-mint-line",
                       )}
                     >
-                      {cover ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={cover.url} alt="" className="h-[150px] w-full object-cover" />
-                      ) : (
-                        <div className="bg-mint text-emerald flex h-[150px] items-center justify-center text-[30px] font-medium">
-                          {initials(p.store.name)}
-                        </div>
-                      )}
+                      <StoreCover store={p.store} />
                       <div className="flex flex-1 flex-col p-4">
                         <div className="flex items-start justify-between gap-2">
                           <h2 className="text-[17px] leading-snug font-medium">{p.store.name}</h2>
@@ -425,9 +406,12 @@ function PerkPanel({
       className="border-mint-line sticky top-24 scroll-mt-24 overflow-hidden rounded-[22px] border bg-white"
     >
       <div className="bg-ink px-5 py-5 text-white">
-        <p className="text-mint-soft text-[13px]">
-          {store.name} • {where(perk)}
-        </p>
+        <div className="flex items-center gap-3">
+          <StoreAvatar store={store} size="sm" />
+          <p className="text-mint-soft text-[13px]">
+            {store.name} • {where(perk)}
+          </p>
+        </div>
         <p className="text-lime mt-1.5 text-[32px] leading-tight font-medium">{perkBadge(perk)}</p>
         {perkLine(perk) !== perkBadge(perk) && <p className="mt-1 text-[16px]">{perkLine(perk)}</p>}
       </div>

@@ -3,11 +3,16 @@ import { type NextRequest, NextResponse } from "next/server";
 // Keeps attribution signals for sign-up (rule 11):
 //  ?ref=CODE        → loop_ref cookie, 30 days (the link wins over a typed code)
 //  ?utm_source=...  → loop_utm cookie, 30 days
-//  loop_device      → random device id, 2 years (blocks self-referrals)
+//  loop_device      → random device id, 2 years (blocks self-referrals, counts link visitors)
 const THIRTY_DAYS = 60 * 60 * 24 * 30;
 
 export function proxy(request: NextRequest) {
-  const res = NextResponse.next();
+  // A first visit has no device cookie yet: make one and hand it to the page too
+  // (x-loop-device), so a click on a shared link is counted from the first visit.
+  const device = request.cookies.get("loop_device")?.value ?? crypto.randomUUID();
+  const headers = new Headers(request.headers);
+  headers.set("x-loop-device", device);
+  const res = NextResponse.next({ request: { headers } });
   const url = request.nextUrl;
   const secure = process.env.NODE_ENV === "production";
   const ref = url.searchParams.get("ref");
@@ -31,7 +36,7 @@ export function proxy(request: NextRequest) {
     });
   }
   if (!request.cookies.get("loop_device")) {
-    res.cookies.set("loop_device", crypto.randomUUID(), {
+    res.cookies.set("loop_device", device, {
       maxAge: THIRTY_DAYS * 24,
       httpOnly: true,
       sameSite: "lax",

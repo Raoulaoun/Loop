@@ -1,3 +1,4 @@
+import { StoreAvatar } from "@/components/perks";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -20,7 +21,12 @@ export default async function ClaimedPage({ params }: PageProps<"/me/claimed/[co
     where: { code },
     include: {
       perk: true,
-      store: { include: { profile: true } },
+      store: {
+        include: {
+          profile: true,
+          photos: { where: { kind: "LOGO", reviewStatus: "APPROVED" }, take: 1 },
+        },
+      },
     },
   });
   // Members see only their own codes.
@@ -57,20 +63,26 @@ export default async function ClaimedPage({ params }: PageProps<"/me/claimed/[co
             </svg>
           </Link>
         </div>
-        <svg
-          viewBox="-2 2 46 30"
-          className="mx-auto mt-4 h-14 w-auto"
-          fill="none"
-          strokeWidth="5"
-          aria-hidden
-        >
-          <circle cx="13" cy="17" r="12" stroke="#FFFFFF" />
-          <circle cx="29" cy="17" r="12" stroke="#C6F05A" />
-          <path d="M17.10 5.72 A12 12 0 0 1 23.79 11.74" stroke="#0F6B5C" strokeWidth="9" />
-          <path d="M17.10 5.72 A12 12 0 0 1 23.79 11.74" stroke="#FFFFFF" />
-          <path d="M24.90 28.28 A12 12 0 0 1 18.21 22.26" stroke="#0F6B5C" strokeWidth="9" />
-          <path d="M24.90 28.28 A12 12 0 0 1 18.21 22.26" stroke="#C6F05A" />
-        </svg>
+        {claim.store.photos.length ? (
+          <div className="mt-4 flex justify-center">
+            <StoreAvatar store={claim.store} size="lg" />
+          </div>
+        ) : (
+          <svg
+            viewBox="-2 2 46 30"
+            className="mx-auto mt-4 h-14 w-auto"
+            fill="none"
+            strokeWidth="5"
+            aria-hidden
+          >
+            <circle cx="13" cy="17" r="12" stroke="#FFFFFF" />
+            <circle cx="29" cy="17" r="12" stroke="#C6F05A" />
+            <path d="M17.10 5.72 A12 12 0 0 1 23.79 11.74" stroke="#0F6B5C" strokeWidth="9" />
+            <path d="M17.10 5.72 A12 12 0 0 1 23.79 11.74" stroke="#FFFFFF" />
+            <path d="M24.90 28.28 A12 12 0 0 1 18.21 22.26" stroke="#0F6B5C" strokeWidth="9" />
+            <path d="M24.90 28.28 A12 12 0 0 1 18.21 22.26" stroke="#C6F05A" />
+          </svg>
+        )}
         <h1 className="mt-4 text-center text-[30px] font-medium">
           {live ? "Your code is ready" : claim.status === "USED" ? "Code used" : "Code expired"}
         </h1>

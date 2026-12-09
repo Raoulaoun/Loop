@@ -186,6 +186,15 @@ Photos are re-encoded to WebP (max 5 MB upload). Two options:
 
 Without either, photos go to `.uploads/` in the container and are lost on each deploy.
 
+## Links and campaigns
+
+Admin → **Links** shows every shareable link: partner links (`/r/CODE`), member invite links (`/r/CODE`), shop links (`/join?shop=<slug>`) and Loop's own campaign links (`/go/<slug>`), with clicks, unique visitors, sign-ups, conversion, active members, paid leads and revenue for 7, 30, 90 days or all time. Click a link for its numbers per day. The rules live in `lib/links` (tests in `tests/rules/links.test.ts`).
+
+- A click is one device (the `loop_device` cookie, no IP) visiting through a link. Link previews (WhatsApp, Instagram, ...) and repeat visits by the same device within 30 minutes don't count. Clicks started on Dec 9, 2026.
+- Sign-ups are members who joined in the period through the link or its typed code. Conversion is visitors who clicked and then joined on the same device ÷ unique visitors. Revenue is the cash stores paid for those members' leads, to date, after refunds.
+- A campaign link opens a Loop page (home, `/perks`, `/join`, `/for-stores`, `/earn` or a store page) marked `utm_source=loop`. The last campaign clicked in 30 days is saved on the member (`Member.campaignId`); it doesn't change rule 11 attribution.
+- **API for bots (Grok):** Admin → Links → API access → **Make key** (shown once; only its hash is stored; revoke there). **Copy instructions for Grok** gives a brief to paste into the bot. The API is at `/api/v1` (GET it for the description) and takes `Authorization: Bearer <key>`: `GET/POST /api/v1/campaigns`, `GET /api/v1/campaigns/{slug}`, `POST /api/v1/campaigns/{slug}/archive`, `GET /api/v1/summary`. It sees campaign links in full and only totals for partner, member and shop links, never names or phone numbers. Campaigns it makes and stops are in the audit log as `api:<key name>`.
+
 ## Monitoring
 
 **Admin → Activity** (`/admin/activity`) shows:

@@ -3,6 +3,8 @@ import type { LedgerType, PerkStatus, StoreStatus } from "@/lib/generated/prisma
 import { settingDefaults } from "@/lib/settings";
 
 const TABLES = [
+  "LinkClick",
+  "ApiKey",
   "AuditLog",
   "ErrorLog",
   "ReviewItem",
@@ -19,6 +21,7 @@ const TABLES = [
   "StoreUser",
   "Consent",
   "Member",
+  "Campaign",
   "Store",
   "Category",
   "Partner",

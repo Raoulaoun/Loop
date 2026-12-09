@@ -31,12 +31,7 @@ export function StoreAvatar({
         className={cx(cls, "border-mint-line shrink-0 rounded-2xl border bg-white object-cover")}
       />
     );
-  const initials = store.name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase();
+  const initials = initialsOf(store.name);
   return (
     <span
       className={cx(
@@ -47,6 +42,69 @@ export function StoreAvatar({
       {initials}
     </span>
   );
+}
+
+/**
+ * Picture at the top of a perk card: the shop's cover photo (or first gallery photo)
+ * with its logo in a white badge on the corner. No photo: the logo large on mint.
+ * Neither: initials on mint, or mint stripes.
+ */
+export function StoreCover({
+  store,
+  className = "h-[150px]",
+}: {
+  store: StoreLike;
+  className?: string;
+}) {
+  const cover =
+    store.photos?.find((p) => p.kind === "COVER") ??
+    store.photos?.find((p) => p.kind === "GALLERY");
+  const logo = store.photos?.find((p) => p.kind === "LOGO");
+  if (cover)
+    return (
+      <div className={cx("relative w-full shrink-0", className)}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={cover.url} alt="" className="h-full w-full object-cover" />
+        {logo && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={logo.url}
+            alt={`${store.name} logo`}
+            className="absolute bottom-3 left-3 size-12 rounded-xl border-2 border-white bg-white object-cover shadow-sm"
+          />
+        )}
+      </div>
+    );
+  if (logo)
+    return (
+      <div className={cx("bg-mint flex w-full shrink-0 items-center justify-center", className)}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={logo.url}
+          alt={`${store.name} logo`}
+          className="border-mint-line size-20 rounded-2xl border bg-white object-cover"
+        />
+      </div>
+    );
+  return (
+    <div
+      className={cx(
+        "bg-mint text-emerald flex w-full shrink-0 items-center justify-center text-[30px] font-medium",
+        className,
+      )}
+    >
+      {initialsOf(store.name)}
+    </div>
+  );
+}
+
+function initialsOf(name: string) {
+  return name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
 }
 
 /** Board 4 perk row: logo, store, category • area, dark badge. */

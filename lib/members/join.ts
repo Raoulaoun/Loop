@@ -33,6 +33,8 @@ export async function joinLoop(
     shopSlug?: string | null;
     /** The "Let <Shop> contact me" box on that link, pre-ticked; the member may untick it. */
     shopContact?: boolean;
+    /** Last Loop campaign link clicked (/go/<slug>, lib/links), recorded on the member. */
+    campaignSlug?: string | null;
   } & Omit<AttributionInput, "phone">,
   now = new Date(),
 ) {
@@ -60,6 +62,9 @@ export async function joinLoop(
       attribution.sourceType = "STORE_INVITE";
       attribution.sourceCode = fromShop.slug;
     }
+    const campaign = input.campaignSlug
+      ? await tx.campaign.findUnique({ where: { slug: input.campaignSlug } })
+      : null;
     const memberNo = await freshCode(
       newMemberNo,
       async (c) => !!(await tx.member.findUnique({ where: { memberNo: c } })),
@@ -85,6 +90,7 @@ export async function joinLoop(
         deviceId: input.deviceId ?? null,
         ...attribution,
         storeId: fromShop?.id ?? null,
+        campaignId: campaign?.id ?? null,
         joinedAt: now,
         consents: {
           create: [

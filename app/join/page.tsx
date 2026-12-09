@@ -1,3 +1,5 @@
+import { recordClickSafely } from "@/lib/links";
+import { visitor } from "@/lib/links/visitor";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -34,6 +36,9 @@ export default async function JoinPage({ searchParams }: PageProps<"/join">) {
     shopRow && ["LIVE", "PAUSED"].includes(shopRow.status) && shopRow.demo === (user?.demo ?? false)
       ? shopRow
       : null;
+  // A visit through the shop's link counts as a click on it (lib/links); not for demo shops.
+  if (shop && !shop.demo)
+    await recordClickSafely({ kind: "SHOP", ref: shop.slug, ...(await visitor()) });
 
   return (
     <AuthShell back={next ?? "/"}>

@@ -91,5 +91,6 @@ export async function attributionCookies() {
     linkCode: jar.get("loop_ref")?.value ?? null,
     utmSource: jar.get("loop_utm")?.value ?? null,
     deviceId: jar.get("loop_device")?.value ?? null,
+    campaignSlug: jar.get("loop_campaign")?.value ?? null,
   };
 }

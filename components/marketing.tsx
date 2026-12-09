@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { PerkWithStore } from "@/lib/perks/queries";
 import { areaText, perkBadge } from "@/lib/perks/format";
 import { cx } from "./ui";
+import { StoreCover } from "./perks";
 
 // Building blocks for the public pages, from the Claude Design exports
 // (Landing page, For stores, Earn with Loop): 1200px content, Rubik, 28px photo radius.
@@ -150,11 +151,8 @@ export function StepCard({
   );
 }
 
-/** "Perks this week" card: cover photo (or striped mint), store, category · area, badge. */
+/** "Perks this week" card: cover photo with the shop logo (components/perks.tsx StoreCover), store, category · area, badge. */
 export function PerkTile({ perk }: { perk: PerkWithStore }) {
-  const cover =
-    perk.store.photos?.find((p) => p.kind === "COVER") ??
-    perk.store.photos?.find((p) => p.kind === "GALLERY");
   const where =
     areaText(perk.store.profile?.area) ?? (perk.validWhere === "ONLINE" ? "online" : null);
   return (
@@ -162,17 +160,7 @@ export function PerkTile({ perk }: { perk: PerkWithStore }) {
       href={`/s/${perk.store.slug}`}
       className="border-mint-line text-ink hover:border-emerald hover:text-ink flex flex-col overflow-hidden rounded-2xl border bg-white no-underline transition-colors"
     >
-      {cover ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={cover.url} alt="" className="h-[150px] w-full object-cover" />
-      ) : (
-        <div
-          className="h-[150px] w-full"
-          style={{
-            background: "repeating-linear-gradient(135deg, #E3F5EF 0 22px, #D5EEE5 22px 44px)",
-          }}
-        />
-      )}
+      <StoreCover store={perk.store} />
       <div className="flex flex-1 flex-col items-start p-4">
         <p className="w-full truncate font-medium">{perk.store.name}</p>
         <p className="text-muted mt-1 text-sm">

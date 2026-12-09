@@ -155,6 +155,14 @@ enum ConsentScope {
   STORE_CONTACT
 }
 
+// Which kind of shareable link a click came through (lib/links).
+enum LinkKind {
+  PARTNER // /r/<partner code>
+  MEMBER // /r/<member invite code>
+  SHOP // /join?shop=<store slug>
+  CAMPAIGN // /go/<campaign slug>
+}
+
 enum MessageStatus {
   QUEUED
   SENT
@@ -229,6 +237,8 @@ model Member {
   deviceId    String? // device cookie at sign-up; blocks self-referrals (rule 11)
   storeId     String? // Phase 2: store that invited them
   store       Store?           @relation("StoreInvites", fields: [storeId], references: [id])
+  campaignId  String? // last Loop campaign link (/go/<slug>) clicked before sign-up
+  campaign    Campaign?        @relation(fields: [campaignId], references: [id])
   activatedAt DateTime? // first claim; counts for partners from here
   joinedAt    DateTime         @default(now())
 
@@ -238,6 +248,7 @@ model Member {
 
   @@index([partnerId])
   @@index([referrerId])
+  @@index([campaignId])
 }
 
 model Consent {
@@ -502,6 +513,46 @@ model PartnerEarning {
   paidById     String?
 
   @@unique([partnerId, month])
+}
+
+// ─── Links and campaigns (lib/links) ──────────────────────────────────────────
+
+/// A tracked link Loop made for its own marketing: /go/<slug> → target page.
+model Campaign {
+  id         String    @id @default(cuid())
+  slug       String    @unique // "insta-dec"; never reused
+  name       String
+  channel    String? // instagram, tiktok, flyer, ...
+  target     String    @default("/") // same-site path the link opens
+  createdBy  String // "admin:<userId>" or "api:<key name>"
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  members Member[]
+}
+
+/// One click on a shareable link. No IP or personal data: visitorId is the random device cookie.
+model LinkClick {
+  id        String   @id @default(cuid())
+  kind      LinkKind
+  ref       String // partner code, invite code, store slug or campaign slug
+  visitorId String
+  createdAt DateTime @default(now())
+
+  @@index([kind, ref, createdAt])
+  @@index([createdAt])
+}
+
+/// Key for the links API (/api/v1), e.g. for the bot that runs Loop's social pages. Only the hash is kept.
+model ApiKey {
+  id          String    @id @default(cuid())
+  name        String
+  prefix      String // first characters, to recognise it in the list
+  hash        String    @unique
+  createdById String
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
 }
 
 // ─── Messaging, review, audit, settings ───────────────────────────────────────
