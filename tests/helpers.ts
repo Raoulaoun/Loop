@@ -27,6 +27,7 @@ const TABLES = [
   "Partner",
   "Session",
   "PhoneVerification",
+  "MemberSignup",
   "User",
   "Setting",
 ];

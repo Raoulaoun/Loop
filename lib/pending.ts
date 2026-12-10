@@ -22,6 +22,8 @@ export const pendingSchema = z.object({
       consent: z.boolean(),
       shop: z.string().optional(),
       shopContact: z.boolean().optional(),
+      /** The unverified row saved on tap (lib/members/signup.ts). */
+      signupId: z.string().optional(),
     })
     .optional(),
   store: z

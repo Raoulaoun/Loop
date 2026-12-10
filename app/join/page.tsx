@@ -1,31 +1,39 @@
-import { recordClickSafely } from "@/lib/links";
-import { visitor } from "@/lib/links/visitor";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { joinAction } from "@/app/actions/auth";
-import { AuthShell, PhoneInput, StepLabel } from "@/components/auth";
-import { ActionForm, FieldError, SubmitButton } from "@/components/forms";
-import { Field, Input, Notice } from "@/components/ui";
+import { JoinShell } from "@/components/auth";
+import { JoinForm } from "@/components/join";
 import { describeCode } from "@/lib/attribution/lookup";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { recordClickSafely } from "@/lib/links";
+import { visitor } from "@/lib/links/visitor";
+import { normalizeSrc } from "@/lib/members/signup";
+import { attributionCookies, getPending, safeNext } from "@/lib/pending";
 import { formatPhone } from "@/lib/phone";
-import { STORE_CONTACT_WORDING } from "@/lib/claims/claim";
-import { LOOP_GENERAL_WORDING, WHATSAPP_ALERTS_WORDING } from "@/lib/members/join";
-import { attributionCookies, safeNext } from "@/lib/pending";
 
-export const metadata: Metadata = { title: "Join Loop" };
+export const metadata: Metadata = { title: "Get your free Loop card" };
 
+const one = (v: string | string[] | undefined) => [v].flat()[0] || undefined;
+
+/**
+ * Member sign-up, one screen: name and WhatsApp number. Keeps ?next= (where to go after),
+ * ?src= (saved with the sign-up), ?shop= (a store's own link) and ?invite= (a friend's
+ * code, no field for it). "Change number" on the code screen comes back here filled in.
+ */
 export default async function JoinPage({ searchParams }: PageProps<"/join">) {
   const sp = await searchParams;
-  const next = safeNext([sp.next].flat()[0]);
+  const pending = await getPending();
+  const back = one(sp.change) && pending?.purpose === "join" ? pending : null;
+  const next = safeNext(one(sp.next)) ?? back?.next;
   const user = await getCurrentUser();
   if (user?.member) redirect(next ?? "/perks");
+
+  const invite = one(sp.invite)?.trim().slice(0, 20) || back?.join?.invite;
   const { linkCode } = await attributionCookies();
-  const invitedBy = await describeCode(linkCode);
+  const invitedBy = await describeCode(linkCode ?? invite ?? null);
   // A store's own sign-up link: /join?shop=<slug>.
-  const shopSlug = [sp.shop].flat()[0];
+  const shopSlug = one(sp.shop) ?? back?.join?.shop;
   const shopRow = shopSlug
     ? await db.store.findUnique({
         where: { slug: shopSlug },
@@ -37,111 +45,122 @@ export default async function JoinPage({ searchParams }: PageProps<"/join">) {
       ? shopRow
       : null;
   // A visit through the shop's link counts as a click on it (lib/links); not for demo shops.
-  if (shop && !shop.demo)
+  if (shop && !shop.demo && !back)
     await recordClickSafely({ kind: "SHOP", ref: shop.slug, ...(await visitor()) });
 
+  const nextQ = next ? `?next=${encodeURIComponent(next)}` : "";
   return (
-    <AuthShell back={next ?? "/"}>
-      <StepLabel>Step 1 of 2</StepLabel>
-      <h1 className="mt-1 text-[28px] leading-tight font-medium">Get in the Loop</h1>
-      <p className="text-muted mt-2 mb-6 text-[16px]">
-        Free, takes a minute. We&apos;ll send a code to your WhatsApp.
-      </p>
-      {shop && (
-        <Notice tone="ok" className="mb-5">
-          By joining here, you agree to hear from <strong>{shop.name}</strong>. You can opt out any
-          time.
-        </Notice>
-      )}
-      {invitedBy && (
-        <Notice tone="ok" className="mb-5">
-          Invited by <strong>{invitedBy}</strong>
-        </Notice>
-      )}
-      <ActionForm action={joinAction} className="flex flex-col gap-4">
-        <Field label="Full name" htmlFor="name">
-          <Input
-            id="name"
-            name="name"
-            autoComplete="name"
-            placeholder="Maya Khoury"
-            defaultValue={user?.name ?? ""}
-            required
-            maxLength={80}
-          />
-          <FieldError name="name" />
-        </Field>
-        {user ? (
-          <p className="text-muted text-sm">
-            Joining as <span className="text-ink font-medium">{formatPhone(user.phone)}</span>
-          </p>
-        ) : (
-          <PhoneInput />
-        )}
-        {!linkCode && (
-          <Field label="Invite code" htmlFor="invite" optional>
-            <Input
-              id="invite"
-              name="invite"
-              autoCapitalize="characters"
-              maxLength={20}
-              placeholder="FROM A FRIEND OR CREATOR"
-              className="uppercase placeholder:normal-case placeholder:uppercase"
-            />
-          </Field>
-        )}
-        {next && <input type="hidden" name="next" value={next} />}
-        {shop && <input type="hidden" name="shop" value={shop.slug} />}
-        <div className="mt-1 flex flex-col gap-4">
-          <ConsentBox
-            name="consent"
-            required
-            label={
-              <>
-                {LOOP_GENERAL_WORDING.text}{" "}
-                <Link href="/privacy" className="underline underline-offset-2">
-                  Privacy
-                </Link>
-              </>
-            }
-          />
-          <FieldError name="consent" />
-          <ConsentBox name="alerts" label={WHATSAPP_ALERTS_WORDING.text.replace(/\.$/, "")} />
-          {shop && (
-            <ConsentBox
-              name="shopContact"
-              defaultChecked
-              label={`${STORE_CONTACT_WORDING.text(shop.name)} on WhatsApp about its offers`}
-            />
+    <JoinShell
+      footer={
+        <>
+          Already a member?{" "}
+          <Link href={`/signin${nextQ}`} className="font-medium underline underline-offset-4">
+            Sign in
+          </Link>
+        </>
+      }
+    >
+      {(invitedBy || shop) && (
+        <p className="bg-mint text-emerald-deep mx-auto mt-3 w-fit rounded-full px-3.5 py-1 text-[16px]">
+          {shop ? (
+            <>
+              Joining from <strong className="font-medium">{shop.name}</strong>
+            </>
+          ) : (
+            <>
+              Invited by <strong className="font-medium">{invitedBy}</strong>
+            </>
           )}
-        </div>
-        <div className="mt-6">
-          <SubmitButton full pendingText="Working…">
-            {user ? "Join Loop" : "Send my code"}
-          </SubmitButton>
-          <p className="text-muted mt-3 text-center text-[14px]">
-            We never share your number with a store unless you choose it.
-          </p>
-        </div>
-      </ActionForm>
-      <p className="text-muted mt-6 text-center text-sm">
-        Already a member?{" "}
-        <Link href={next ? `/signin?next=${encodeURIComponent(next)}` : "/signin"}>Sign in</Link>
-        {" • "}
-        <Link href="/terms">Terms</Link>
+        </p>
+      )}
+      <h1 className="mt-3 text-center text-[26px] leading-tight font-medium tracking-tight">
+        Get your free Loop card
+      </h1>
+      <p className="text-ink/80 mt-2 text-center text-[16px] leading-snug">
+        Add your name and WhatsApp number. Once you&apos;re in, you&apos;ll explore all the perks at
+        Lebanese shops.
       </p>
-    </AuthShell>
+      <ul className="mt-3.5 mb-4 grid grid-cols-3 gap-2" aria-label="What you get">
+        {PROMISES.map((p) => (
+          <li key={p.label} className="flex flex-col items-center gap-1 text-center">
+            <span className="bg-mint text-emerald flex size-8 items-center justify-center rounded-full">
+              {p.icon}
+            </span>
+            <span className="text-ink text-[16px] leading-tight">{p.label}</span>
+          </li>
+        ))}
+      </ul>
+      <JoinForm
+        defaultName={back?.join?.name ?? ""}
+        defaultPhone={back ? nationalPart(back.phone) : ""}
+        signedInAs={
+          user ? `${user.name ? `${user.name} • ` : ""}${formatPhone(user.phone)}` : undefined
+        }
+        hidden={{ next, shop: shop?.slug, invite, src: normalizeSrc(one(sp.src)) ?? undefined }}
+        agreement={
+          <>
+            We&apos;ll send a code to your WhatsApp. By continuing you agree to our{" "}
+            <Link href="/privacy" className="text-emerald underline underline-offset-2">
+              Privacy policy
+            </Link>{" "}
+            and{" "}
+            <Link href="/terms" className="text-emerald underline underline-offset-2">
+              Terms
+            </Link>
+            .
+            {shop && (
+              <>
+                {" "}
+                Joining from {shop.name}&apos;s link also lets {shop.name} contact you. You can opt
+                out any time.
+              </>
+            )}
+          </>
+        }
+      />
+    </JoinShell>
   );
 }
 
-function ConsentBox({
-  label,
-  ...props
-}: React.ComponentProps<"input"> & { label: React.ReactNode }) {
-  return (
-    <label className="text-muted flex items-start gap-3 text-[15px] leading-snug">
-      <input type="checkbox" {...props} className="accent-emerald mt-0.5 size-[22px] shrink-0" />
-      <span>{label}</span>
-    </label>
-  );
+/** "+96171234567" → "71 234 567" to refill the field after "Change number". */
+function nationalPart(e164: string) {
+  const f = formatPhone(e164);
+  return f.startsWith("+961 ") ? f.slice(5) : e164;
 }
+
+const icon = (d: string) => (
+  <svg
+    viewBox="0 0 24 24"
+    className="size-[18px]"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden
+  >
+    <path d={d} />
+  </svg>
+);
+
+const PROMISES = [
+  {
+    label: "Free forever",
+    // a gift box
+    icon: icon(
+      "M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3-5-3-5-1s3 1 5 1zM12 7c1.5-3 5-3 5-1s-3 1-5 1z",
+    ),
+  },
+  {
+    label: "Member discounts",
+    // a price tag
+    icon: icon("M3 12V4h8l10 10-8 8L3 12zM7.5 8.5h.01"),
+  },
+  {
+    label: "New perks every week",
+    // a sparkle
+    icon: icon(
+      "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z",
+    ),
+  },
+];

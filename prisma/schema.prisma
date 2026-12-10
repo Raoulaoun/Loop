@@ -190,6 +190,7 @@ model User {
   stores   StoreUser[]
   partner  Partner?
   sessions Session[]
+  signups  MemberSignup[]
 }
 
 model Session {
@@ -218,6 +219,24 @@ model PhoneVerification {
 }
 
 // ─── Members and consent ──────────────────────────────────────────────────────
+
+/// Saved the moment someone taps "Get in and explore perks" on /join, before the WhatsApp
+/// code (lib/members/signup.ts). verifiedAt and userId are set when the code is confirmed.
+model MemberSignup {
+  id         String    @id @default(cuid())
+  name       String
+  phone      String // E.164, as typed on /join
+  src        String? // ?src= on /join (ad, post or poster), lower case
+  ip         String?
+  createdAt  DateTime  @default(now())
+  verifiedAt DateTime?
+  userId     String?
+  user       User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([phone, createdAt])
+  @@index([ip, createdAt])
+  @@index([createdAt])
+}
 
 model Member {
   id          String           @id @default(cuid())

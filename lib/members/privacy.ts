@@ -117,6 +117,7 @@ export async function deleteMemberUser(userId: string, adminId: string, now = ne
         },
       });
     await tx.phoneVerification.deleteMany({ where: { phone: user.phone } });
+    await tx.memberSignup.deleteMany({ where: { OR: [{ userId }, { phone: user.phone }] } });
     await tx.message.updateMany({
       where: { toPhone: user.phone },
       data: { toPhone: deletedPhoneMarker(user.phone), payload: {} },

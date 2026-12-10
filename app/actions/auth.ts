@@ -8,7 +8,9 @@ import { checkCode, endSession, homeFor, requestCode, startSession } from "@/lib
 import { getCurrentUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { AppError, ERROR_MESSAGES } from "@/lib/errors";
+import { JOINED_COOKIE } from "@/lib/joined";
 import { joinLoop } from "@/lib/members/join";
+import { startMemberSignup, verifyMemberSignup } from "@/lib/members/signup";
 import {
   attributionCookies,
   clearPending,
@@ -50,7 +52,25 @@ export async function signInAction(_: FormState, form: FormData): Promise<FormSt
   });
 }
 
-/** /join: name, number, invite code, consent. */
+/** Where a new member lands: `next` (e.g. back to a perk they were claiming) or the perks. */
+async function welcomeNewMember(next: string | undefined) {
+  // Read once in the browser (components/join.tsx): pixel CompleteRegistration and the welcome.
+  (await cookies()).set(JOINED_COOKIE, "1", {
+    httpOnly: false,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: 600,
+    path: "/",
+  });
+  redirect(next ?? "/perks");
+}
+
+/**
+ * /join → "Get in and explore perks": save the name, number and `src` straight away as an
+ * unverified sign-up (lib/members/signup.ts), then send the WhatsApp code. Continuing is the
+ * agreement (LOOP_GENERAL_WORDING); WhatsApp alerts are asked after joining. `invite` comes
+ * only from ?invite= in the link.
+ */
 export async function joinAction(_: FormState, form: FormData): Promise<FormState> {
   return attempt(async () => {
     const d = parseForm(
@@ -58,24 +78,36 @@ export async function joinAction(_: FormState, form: FormData): Promise<FormStat
         name: z.string().trim().min(1, "Add your name.").max(80),
         phone: z.string().optional(),
         invite: z.string().trim().max(20).optional(),
-        consent: z.literal("on", { message: "Tick the box to agree." }),
-        alerts: z.string().optional(),
+        src: z.string().trim().max(60).optional(),
         next: z.string().optional(),
         shop: z.string().trim().max(80).optional(),
-        shopContact: z.string().optional(),
       }),
       form,
     );
     // Already a member on this device? Skip straight to the perks.
     const me = await getCurrentUser();
     if (me?.member) redirect(safeNext(d.next) ?? "/perks");
+    if (!me && !d.phone?.trim())
+      throw new AppError("INVALID_INPUT", undefined, {
+        fields: { phone: "Enter your WhatsApp number." },
+      });
+    const pending = await getPending();
+    const signup = await startMemberSignup({
+      name: d.name,
+      phone: me ? me.phone : d.phone!,
+      src: d.src,
+      ip: await clientIp(),
+      replaceId: pending?.purpose === "join" ? pending.join?.signupId : null,
+    });
     const join = {
       name: d.name,
       invite: d.invite || undefined,
-      alerts: d.alerts === "on",
+      alerts: false,
       consent: true,
       shop: d.shop || undefined,
-      shopContact: d.shopContact === "on",
+      // A shop's own link says so in the agreement line (SHOP_LINK_WORDING).
+      shopContact: !!d.shop,
+      signupId: signup.id,
     };
     // Signed in already (a store owner or partner joining as a member): the number is verified.
     if (me) {
@@ -86,18 +118,10 @@ export async function joinAction(_: FormState, form: FormData): Promise<FormStat
         shopSlug: join.shop,
         ...(await attributionCookies()),
       });
-      redirect(safeNext(d.next) ?? "/perks");
+      await verifyMemberSignup(signup.id, me.id);
+      await welcomeNewMember(safeNext(d.next));
     }
-    if (!d.phone)
-      throw new AppError("INVALID_INPUT", undefined, {
-        fields: { phone: "Enter your WhatsApp number." },
-      });
-    await sendAndGo({
-      phone: d.phone,
-      purpose: "join",
-      next: safeNext(d.next),
-      join,
-    });
+    await sendAndGo({ phone: signup.phone, purpose: "join", next: safeNext(d.next), join });
   });
 }
 
@@ -182,6 +206,8 @@ export async function verifyAction(_: FormState, form: FormData): Promise<FormSt
     let to = pending.next ?? homeFor(user);
     if (pending.purpose === "join" && pending.join) {
       const attribution = await attributionCookies();
+      // Someone who's already a member, joining again from another device, just signs in.
+      const wasMember = !!(await db.member.findUnique({ where: { userId: user.id } }));
       await joinLoop({
         userId: user.id,
         name: pending.join.name,
@@ -192,7 +218,10 @@ export async function verifyAction(_: FormState, form: FormData): Promise<FormSt
         shopContact: pending.join.shopContact,
         ...attribution,
       });
-      to = pending.next ?? "/perks";
+      if (pending.join.signupId) await verifyMemberSignup(pending.join.signupId, user.id);
+      await clearPending();
+      if (wasMember) redirect(pending.next ?? "/perks");
+      await welcomeNewMember(pending.next);
     } else if (pending.purpose === "store" && pending.store) {
       await verifyStoreSignup(pending.store.storeId, user.id);
       await openStore(pending.store.storeId);

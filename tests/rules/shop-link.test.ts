@@ -26,7 +26,9 @@ describe("shop share links (/join?shop=<slug>)", () => {
     const c = await db.consent.findFirstOrThrow({
       where: { memberId: m.id, scope: "STORE_CONTACT", storeId: store.id },
     });
-    expect(c.wording).toContain("By joining here, you agree to hear from Lina's Closet");
+    expect(c.wording).toContain(
+      "Joining from Lina's Closet's link also lets Lina's Closet contact you",
+    );
     const s = await linkSignups(store.id);
     expect(s.total).toBe(1);
     expect(s.clients.map((x) => x.id)).toEqual([m.id]);

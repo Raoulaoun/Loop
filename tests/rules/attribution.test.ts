@@ -85,7 +85,10 @@ describe("rule 11 · attribution at sign-up", () => {
       orderBy: { scope: "asc" },
     });
     expect(consents.map((c) => [c.scope, c.wording])).toEqual([
-      ["LOOP_GENERAL", "I agree that Loop keeps my details to send me perks, news and surveys."],
+      [
+        "LOOP_GENERAL",
+        "We'll send a code to your WhatsApp. By continuing you agree to our Privacy policy and Terms.",
+      ],
       ["WHATSAPP_ALERTS", "Send me new perks on WhatsApp."],
     ]);
     await expect(join({ consent: false })).rejects.toMatchObject({ code: "CONSENT_REQUIRED" });

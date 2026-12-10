@@ -3,15 +3,24 @@ import { AppError } from "@/lib/errors";
 import { resolveAttribution, type AttributionInput } from "@/lib/attribution";
 import { transaction } from "@/lib/tx";
 
+/**
+ * The line under "Get in and explore perks" on /join: continuing is the agreement, so
+ * there's no box to tick (v1 was a ticked box: "I agree that Loop keeps my details to
+ * send me perks, news and surveys.").
+ */
 export const LOOP_GENERAL_WORDING = {
-  text: "I agree that Loop keeps my details to send me perks, news and surveys.",
-  ver: "loop-general-v1",
+  text: "We'll send a code to your WhatsApp. By continuing you agree to our Privacy policy and Terms.",
+  ver: "loop-general-v2",
 };
-/** Pre-ticked box on a shop's own sign-up link (/join?shop=<slug>), with its notice. */
+/**
+ * On a shop's own sign-up link (/join?shop=<slug>), added to the agreement line under the
+ * button (v1 was a pre-ticked box: "Let <store> contact me. By joining here, you agree to
+ * hear from <store>. You can opt out any time.").
+ */
 export const SHOP_LINK_WORDING = {
   text: (store: string) =>
-    `Let ${store} contact me. By joining here, you agree to hear from ${store}. You can opt out any time.`,
-  ver: "shop-link-v1",
+    `Joining from ${store}'s link also lets ${store} contact you. You can opt out any time.`,
+  ver: "shop-link-v2",
 };
 export const WHATSAPP_ALERTS_WORDING = {
   text: "Send me new perks on WhatsApp.",
