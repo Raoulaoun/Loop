@@ -335,6 +335,7 @@ model Store {
   invoiceEmail    String? // required when receiptsBy is EMAIL
   introducerId    String? // Partner of type STORE_INTRODUCER
   introducerCode  String? // code typed at store sign-up, kept even if it matched nobody
+  src             String         @default("unknown") // ?src= when the store signed up (lib/members/source.ts)
   introducer      Partner?       @relation("IntroducedStores", fields: [introducerId], references: [id])
   internalNotes   String?
   liveAt          DateTime?

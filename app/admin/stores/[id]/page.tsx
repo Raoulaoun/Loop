@@ -226,6 +226,7 @@ export default async function AdminStorePage({ params }: PageProps<"/admin/store
                 ? `${store.introducerCode} (no match)`
                 : "–"}
           </DefinitionRow>
+          <DefinitionRow label="Signed up from (src)">{store.src}</DefinitionRow>
           <DefinitionRow label="Area">{store.profile?.area ?? "–"}</DefinitionRow>
           <DefinitionRow label="Lead alerts">{store.alertsOn ? "On" : "Off"}</DefinitionRow>
           {!viewer && (

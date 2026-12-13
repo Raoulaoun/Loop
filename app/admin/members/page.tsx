@@ -1,8 +1,20 @@
+import { cleanSrc } from "@/lib/members/source";
 import { requireAdmin } from "@/lib/auth";
 import type { Metadata } from "next";
 import { blockAction, deleteMemberAction } from "@/app/actions/admin";
 import { ActionForm, FieldError, SubmitButton } from "@/components/forms";
-import { Chip, Empty, Input, Notice, PageTitle, Stat, Table } from "@/components/ui";
+import Link from "next/link";
+import {
+  Card,
+  Chip,
+  Empty,
+  Input,
+  Notice,
+  PageTitle,
+  SectionTitle,
+  Stat,
+  Table,
+} from "@/components/ui";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { formatPhone } from "@/lib/phone";
@@ -23,10 +35,13 @@ export default async function MembersPage({ searchParams }: PageProps<"/admin/me
   await requireAdmin(); // not open to viewers (lib/auth/guards.ts)
   const sp = await searchParams;
   const q = ([sp.q].flat()[0] ?? "").trim();
+  // ?src=ig_bio: only members who signed up with that tag (lib/members/source.ts).
+  const srcFilter =
+    cleanSrc([sp.src].flat()[0]) ?? ([sp.src].flat()[0] === "unknown" ? "unknown" : null);
   const now = new Date();
   const { start } = beirutMonthRange(now);
   const digits = q.replace(/\D/g, "");
-  const where: Prisma.MemberWhereInput = q
+  const search: Prisma.MemberWhereInput = q
     ? {
         OR: [
           { user: { name: { contains: q, mode: "insensitive" } } },
@@ -40,7 +55,8 @@ export default async function MembersPage({ searchParams }: PageProps<"/admin/me
         ],
       }
     : {};
-  const [members, total, month, bySource] = await Promise.all([
+  const where: Prisma.MemberWhereInput = srcFilter ? { AND: [search, { src: srcFilter }] } : search;
+  const [members, total, month, bySource, bySrc] = await Promise.all([
     db.member.findMany({
       where,
       include: {
@@ -54,6 +70,12 @@ export default async function MembersPage({ searchParams }: PageProps<"/admin/me
     db.member.count({ where: { user: { deletedAt: null } } }),
     db.member.count({ where: { joinedAt: { gte: start } } }),
     db.member.groupBy({ by: ["sourceType"], _count: true }),
+    db.member.groupBy({
+      by: ["src"],
+      where: { user: { deletedAt: null } },
+      _count: true,
+      orderBy: { _count: { src: "desc" } },
+    }),
   ]);
 
   return (
@@ -81,6 +103,34 @@ export default async function MembersPage({ searchParams }: PageProps<"/admin/me
             />
           ))}
       </div>
+      <Card className="flex flex-col gap-3">
+        <SectionTitle>Sign-ups by src</SectionTitle>
+        <p className="text-muted text-sm">
+          The <code>?src=</code> tag on the link they joined from (kept from their first visit). Tap
+          one to list those members.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {srcFilter && (
+            <Link href="/admin/members" className="rounded-full border px-3 py-1 text-sm">
+              All
+            </Link>
+          )}
+          {bySrc.map((r) => (
+            <Link
+              key={r.src}
+              href={`/admin/members?src=${encodeURIComponent(r.src)}`}
+              aria-current={r.src === srcFilter ? "page" : undefined}
+              className={
+                r.src === srcFilter
+                  ? "border-emerald bg-emerald rounded-full border px-3 py-1 text-sm text-white no-underline hover:text-white"
+                  : "border-mint-edge text-ink rounded-full border bg-white px-3 py-1 text-sm no-underline"
+              }
+            >
+              {r.src} · {r._count}
+            </Link>
+          ))}
+        </div>
+      </Card>
       <form action="/admin/members" className="flex gap-2">
         <Input
           name="q"
@@ -95,7 +145,9 @@ export default async function MembersPage({ searchParams }: PageProps<"/admin/me
       {members.length === 0 ? (
         <Empty>No members found.</Empty>
       ) : (
-        <Table head={["Member", "WhatsApp", "Joined", "Source", "Claims", "Leads", "Invited", ""]}>
+        <Table
+          head={["Member", "WhatsApp", "Joined", "Source", "src", "Claims", "Leads", "Invited", ""]}
+        >
           {members.map((m) => (
             <tr key={m.id}>
               <td>
@@ -127,6 +179,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/admin/me
                   <span className="text-muted"> · {m.sourceCode}</span>
                 ) : null}
               </td>
+              <td className="text-muted font-mono text-xs">{m.src}</td>
               <td>{m._count.claims}</td>
               <td>{m._count.leads}</td>
               <td>{m._count.referrals}</td>

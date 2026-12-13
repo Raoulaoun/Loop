@@ -7,10 +7,14 @@ const MAX_SIGNUPS_PER_IP_PER_HOUR = 10;
 /** A second tap with the same number within this window updates the same row. */
 const SAME_NUMBER_WINDOW_MS = 24 * 3_600_000;
 
-/** `?src=` on /join: letters, digits, `_ . -`, up to 40 characters, lower case. Else null. */
+/**
+ * A `?src=` tag (post, ad or poster): trimmed, letters, digits, `_ . -` only, up to 100
+ * characters, lower case. Anything else is dropped (null), never stored or echoed.
+ */
+export const SRC_PATTERN = /^[A-Za-z0-9_.-]{1,100}$/;
 export function normalizeSrc(src: string | null | undefined): string | null {
   const s = src?.trim();
-  return s && /^[\w.-]{1,40}$/.test(s) ? s.toLowerCase() : null;
+  return s && SRC_PATTERN.test(s) ? s.toLowerCase() : null;
 }
 
 /**

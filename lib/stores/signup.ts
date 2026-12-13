@@ -1,4 +1,5 @@
 import { slugify, normalizePartnerCode } from "@/lib/codes";
+import { pickSrc, UNKNOWN_SRC } from "@/lib/members/source";
 import { AppError, ERROR_MESSAGES } from "@/lib/errors";
 import type { ReceiptChannel, SellType } from "@/lib/generated/prisma/client";
 import { db } from "@/lib/db";
@@ -72,6 +73,8 @@ export async function startStoreSignup(
     introducerCode?: string | null;
     replaceId?: string | null;
     ip?: string | null;
+    /** ?src= tag (lib/members/source.ts); "unknown" when there was none. */
+    src?: string | null;
   },
   now = new Date(),
 ) {
@@ -117,11 +120,14 @@ export async function startStoreSignup(
       introducerCode: code || null,
     };
     const profile = { ...splitLink(input.link), whatsapp: phone };
+    const src = pickSrc(input.src);
     if (existing) {
       return tx.store.update({
         where: { id: existing.id },
         data: {
           ...data,
+          // Keep the first source seen unless this attempt brought one.
+          ...(src !== UNKNOWN_SRC ? { src } : {}),
           slug: await freeSlug(tx, name, existing.id),
           profile: {
             upsert: {
@@ -148,6 +154,7 @@ export async function startStoreSignup(
         ...data,
         slug: await freeSlug(tx, name),
         status: "UNVERIFIED",
+        src,
         createdAt: now,
         profile: { create: profile },
       },
@@ -215,6 +222,7 @@ export async function listSignups(status?: SignupStatus) {
       createdAt: true,
       verifiedAt: true,
       liveAt: true,
+      src: true,
       category: { select: { name: true } },
       photos: { where: { kind: "LOGO", reviewStatus: { not: "REJECTED" } }, select: { id: true } },
       users: {
@@ -237,5 +245,6 @@ export async function listSignups(status?: SignupStatus) {
     createdAt: s.createdAt,
     verifiedAt: s.verifiedAt,
     liveAt: s.liveAt,
+    src: s.src,
   }));
 }

@@ -155,6 +155,7 @@ const storeSignupSchema = z.object({
   link: z.string().trim().max(200).optional(),
   introducerCode: z.string().trim().max(20).optional(),
   replaceId: z.string().optional(),
+  src: z.string().max(200).optional(),
 });
 
 /** Optional logo from the sign-up form, checked before anything is saved. */
@@ -206,6 +207,8 @@ export async function storeSignupAction(_: FormState, form: FormData): Promise<F
       introducerCode: d.introducerCode || (await attributionCookies()).linkCode,
       replaceId,
       ip: await clientIp(),
+      // Hidden field from ?src=, else the first landing page's tag (loop_src), else "unknown".
+      src: pickSrc(d.src, await srcCookie()),
     });
     if (logo) await addPhoto(store.id, "LOGO", await saveImage(logo, `stores/${store.id}`, 800));
     if (me) {

@@ -272,6 +272,7 @@ export async function getBotStats(q: StatsQuery, now = new Date()) {
           slug: s.slug,
           name: s.name,
           category: s.category.name,
+          src: s.src,
           status: s.status.toLowerCase(),
           joined_at: (s.verifiedAt ?? s.createdAt).toISOString(),
           live_at: s.liveAt?.toISOString() ?? null,

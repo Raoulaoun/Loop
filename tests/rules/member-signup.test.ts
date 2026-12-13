@@ -29,7 +29,8 @@ describe("member sign-up saved on tap (/join)", () => {
     expect(normalizeSrc("poster.dbayeh")).toBe("poster.dbayeh");
     expect(normalizeSrc("<script>")).toBeNull();
     expect(normalizeSrc("")).toBeNull();
-    expect(normalizeSrc("x".repeat(41))).toBeNull();
+    expect(normalizeSrc("x".repeat(100))).toBe("x".repeat(100));
+    expect(normalizeSrc("x".repeat(101))).toBeNull();
   });
 
   it("rejects a missing name or a bad number", async () => {

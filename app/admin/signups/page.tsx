@@ -58,7 +58,9 @@ export default async function SignupsPage({ searchParams }: PageProps<"/admin/si
       {rows.length === 0 ? (
         <Empty>No sign-ups here.</Empty>
       ) : (
-        <Table head={["Store", "Number", "Category", "Logo", "Created", "Verified", "Status"]}>
+        <Table
+          head={["Store", "Number", "Category", "Logo", "src", "Created", "Verified", "Status"]}
+        >
           {rows.map((r) => (
             <tr key={r.id}>
               <td>
@@ -87,6 +89,7 @@ export default async function SignupsPage({ searchParams }: PageProps<"/admin/si
               </td>
               <td>{r.category}</td>
               <td>{r.hasLogo ? "Yes" : "No"}</td>
+              <td className="text-muted font-mono text-xs">{r.src}</td>
               <td className="whitespace-nowrap">{formatDateTime(r.createdAt)}</td>
               <td className="whitespace-nowrap">
                 {r.verifiedAt ? formatDateTime(r.verifiedAt) : "–"}

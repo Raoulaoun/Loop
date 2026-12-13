@@ -7,7 +7,8 @@ import { LogoPicker } from "@/components/logo-picker";
 import { Field, Input, Notice, Select } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { getPending } from "@/lib/pending";
+import { cleanSrc } from "@/lib/members/source";
+import { getPending, srcCookie } from "@/lib/pending";
 import { PERK_EXPLAINER } from "@/lib/stores/signup";
 
 export const metadata: Metadata = { title: "Create your store" };
@@ -35,6 +36,8 @@ export default async function StoreSignupPage({ searchParams }: PageProps<"/stor
     ? (waiting.profile?.website ??
       (waiting.profile?.instagram ? `@${waiting.profile.instagram}` : ""))
     : one(sp.link);
+  // Sign-up source (?src= here, or kept from the first landing page): saved on the store.
+  const src = cleanSrc(one(sp.src)) ?? (waiting ? null : cleanSrc(await srcCookie()));
 
   return (
     <AuthShell
@@ -77,6 +80,7 @@ export default async function StoreSignupPage({ searchParams }: PageProps<"/stor
       )}
       <ActionForm action={storeSignupAction} className="flex flex-col gap-4">
         {waiting && <input type="hidden" name="replaceId" value={waiting.id} />}
+        {src && <input type="hidden" name="src" value={src} />}
         <Field label="Store name" htmlFor="storeName">
           <Input
             id="storeName"

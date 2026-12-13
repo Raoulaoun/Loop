@@ -318,7 +318,7 @@ describe("nightly CSV export", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("text/csv");
     const stores = await res.text();
-    expect(stores.split("\r\n")[0]).toMatch(/^id,slug,name,category,status,joined_at/);
+    expect(stores.split("\r\n")[0]).toMatch(/^id,slug,name,category,src,status,joined_at/);
     expect(stores).toContain("Kahwet Beirut");
     for (const f of ["stats.csv", "members_by_source.csv", "stores.csv"]) {
       const text = await (await exportGET(get(`/api/bot/export/latest?file=${f}`))).text();
