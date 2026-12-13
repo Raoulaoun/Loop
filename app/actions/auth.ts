@@ -9,8 +9,11 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { AppError, ERROR_MESSAGES } from "@/lib/errors";
 import { joinLoop } from "@/lib/members/join";
+import { recordJoinStart, pickSrc } from "@/lib/members/source";
+import { normalizePhone } from "@/lib/phone";
 import {
   attributionCookies,
+  srcCookie,
   clearPending,
   getPending,
   safeNext,
@@ -30,8 +33,9 @@ const VERIFY_PATH: Record<Pending["purpose"], string> = {
   partner: "/earn/verify",
 };
 
-async function sendAndGo(p: Omit<Pending, "devCode">) {
+async function sendAndGo(p: Omit<Pending, "devCode">, afterSend?: () => Promise<void>) {
   const { phone, devCode } = await requestCode(p.phone, await clientIp());
+  await afterSend?.();
   await setPending({ ...p, phone, devCode });
   redirect(VERIFY_PATH[p.purpose]);
 }
@@ -63,6 +67,7 @@ export async function joinAction(_: FormState, form: FormData): Promise<FormStat
         next: z.string().optional(),
         shop: z.string().trim().max(80).optional(),
         shopContact: z.string().optional(),
+        src: z.string().max(100).optional(),
       }),
       form,
     );
@@ -76,6 +81,8 @@ export async function joinAction(_: FormState, form: FormData): Promise<FormStat
       consent: true,
       shop: d.shop || undefined,
       shopContact: d.shopContact === "on",
+      // Hidden field from /join?src=..., else the tag kept from the landing page, else "unknown".
+      src: pickSrc(d.src, await srcCookie()),
     };
     // Signed in already (a store owner or partner joining as a member): the number is verified.
     if (me) {
@@ -92,12 +99,10 @@ export async function joinAction(_: FormState, form: FormData): Promise<FormStat
       throw new AppError("INVALID_INPUT", undefined, {
         fields: { phone: "Enter your WhatsApp number." },
       });
-    await sendAndGo({
-      phone: d.phone,
-      purpose: "join",
-      next: safeNext(d.next),
-      join,
-    });
+    const phone = normalizePhone(d.phone) ?? d.phone;
+    await sendAndGo({ phone, purpose: "join", next: safeNext(d.next), join }, () =>
+      recordJoinStart(phone, join.src),
+    );
   });
 }
 
@@ -191,6 +196,7 @@ export async function verifyAction(_: FormState, form: FormData): Promise<FormSt
         shopSlug: pending.join.shop,
         shopContact: pending.join.shopContact,
         ...attribution,
+        src: pending.join.src,
       });
       to = pending.next ?? "/perks";
     } else if (pending.purpose === "store" && pending.store) {

@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Chip, cx, Empty, PageTitle, SectionTitle, Stat, Table } from "@/components/ui";
@@ -19,6 +20,7 @@ const JOB_STATE: Record<
 
 /** Milestone 10 · audit log review and system health. */
 export default async function ActivityPage({ searchParams }: PageProps<"/admin/activity">) {
+  await requireAdmin(); // not open to viewers (lib/auth/guards.ts)
   const sp = await searchParams;
   const first = (v: string | string[] | undefined) => [v].flat()[0] ?? "";
   const area = (AUDIT_AREAS as readonly string[]).includes(first(sp.area)) ? first(sp.area) : "";

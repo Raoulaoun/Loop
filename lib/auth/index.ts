@@ -3,8 +3,11 @@ export { endSession, getCurrentUser, startSession, type CurrentUser } from "./se
 export {
   adminForAction,
   areasFor,
+  canSeeAdmin,
   homeFor,
+  isViewerOnly,
   requireAdmin,
+  requireAdminArea,
   requireMember,
   requirePartner,
   requireRole,

@@ -13,7 +13,8 @@ import { db } from "@/lib/db";
 import { formatPhone } from "@/lib/phone";
 import { STORE_CONTACT_WORDING } from "@/lib/claims/claim";
 import { LOOP_GENERAL_WORDING, WHATSAPP_ALERTS_WORDING } from "@/lib/members/join";
-import { attributionCookies, safeNext } from "@/lib/pending";
+import { pickSrc, recordJoinVisit } from "@/lib/members/source";
+import { attributionCookies, safeNext, srcCookie } from "@/lib/pending";
 
 export const metadata: Metadata = { title: "Join Loop" };
 
@@ -39,6 +40,9 @@ export default async function JoinPage({ searchParams }: PageProps<"/join">) {
   // A visit through the shop's link counts as a click on it (lib/links); not for demo shops.
   if (shop && !shop.demo)
     await recordClickSafely({ kind: "SHOP", ref: shop.slug, ...(await visitor()) });
+  // Sign-up source (/join?src=ig_bio): kept in a hidden field and saved on the member.
+  const src = pickSrc([sp.src].flat()[0], await srcCookie());
+  if (!user?.demo) await recordJoinVisit({ ...(await visitor()), src });
 
   return (
     <AuthShell back={next ?? "/"}>
@@ -92,6 +96,7 @@ export default async function JoinPage({ searchParams }: PageProps<"/join">) {
         )}
         {next && <input type="hidden" name="next" value={next} />}
         {shop && <input type="hidden" name="shop" value={shop.slug} />}
+        <input type="hidden" name="src" value={src} />
         <div className="mt-1 flex flex-col gap-4">
           <ConsentBox
             name="consent"

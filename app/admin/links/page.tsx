@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createApiKeyAction, createCampaignAction, revokeApiKeyAction } from "@/app/actions/links";
@@ -45,6 +46,7 @@ const TARGET_LABEL: Record<(typeof CAMPAIGN_TARGETS)[number], string> = {
 
 /** Admin · Links: clicks and results for every shareable link, campaign links and API keys. */
 export default async function LinksPage({ searchParams }: PageProps<"/admin/links">) {
+  await requireAdmin(); // not open to viewers (lib/auth/guards.ts)
   const sp = await searchParams;
   const one = (k: string) => [sp[k]].flat()[0];
   const days = PERIODS.some((p) => String(p.days) === one("days")) ? Number(one("days")) : 30;

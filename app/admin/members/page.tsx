@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import type { Metadata } from "next";
 import { blockAction, deleteMemberAction } from "@/app/actions/admin";
 import { ActionForm, FieldError, SubmitButton } from "@/components/forms";
@@ -19,6 +20,7 @@ const SOURCE: Record<string, string> = {
 
 /** Board N · Members. */
 export default async function MembersPage({ searchParams }: PageProps<"/admin/members">) {
+  await requireAdmin(); // not open to viewers (lib/auth/guards.ts)
   const sp = await searchParams;
   const q = ([sp.q].flat()[0] ?? "").trim();
   const now = new Date();

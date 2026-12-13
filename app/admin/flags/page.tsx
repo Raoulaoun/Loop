@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { disputeAction } from "@/app/actions/admin";
@@ -23,6 +24,7 @@ const include = {
 
 /** Board J · Flagged leads. */
 export default async function FlagsPage({ searchParams }: PageProps<"/admin/flags">) {
+  await requireAdmin(); // not open to viewers (lib/auth/guards.ts)
   const sp = await searchParams;
   const [open, decided] = await Promise.all([
     db.dispute.findMany({ where: { status: "OPEN" }, include, orderBy: { createdAt: "asc" } }),

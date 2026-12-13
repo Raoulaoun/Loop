@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { creditLineAction, manualTopupAction, topupDecisionAction } from "@/app/actions/admin";
@@ -24,6 +25,7 @@ export const metadata: Metadata = { title: "Payments" };
 
 /** Board I · Payments. */
 export default async function PaymentsPage({ searchParams }: PageProps<"/admin/payments">) {
+  await requireAdmin(); // not open to viewers (lib/auth/guards.ts)
   const sp = await searchParams;
   const [waiting, done, stores] = await Promise.all([
     db.topupRequest.findMany({

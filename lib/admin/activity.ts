@@ -14,6 +14,7 @@ const EXPECTED_EVERY: Partial<Record<JobName, number>> = {
   "expire-claims": 26 * HOUR,
   "end-perks": 26 * HOUR,
   cleanup: 26 * HOUR,
+  "bot-export": 26 * HOUR,
 };
 
 export type JobHealth = {

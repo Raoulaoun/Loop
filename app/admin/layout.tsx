@@ -1,9 +1,23 @@
 import { PanelFrame } from "@/components/shells";
 import { adminQueues } from "@/lib/admin/counts";
-import { requireAdmin } from "@/lib/auth";
+import { isViewerOnly, requireAdminArea } from "@/lib/auth";
 
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
-  await requireAdmin();
+  const user = await requireAdminArea();
+  // Viewers (read-only) see the overview and store pages only (VIEWER_PAGES in lib/auth/guards.ts).
+  if (isViewerOnly(user))
+    return (
+      <PanelFrame
+        area="Admin · view only"
+        nav={[
+          { href: "/admin", label: "Overview", exact: true },
+          { href: "/admin/stores", label: "Stores" },
+          { href: "/admin/signups", label: "Store sign-ups" },
+        ]}
+      >
+        {children}
+      </PanelFrame>
+    );
   const q = await adminQueues();
   return (
     <PanelFrame

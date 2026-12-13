@@ -1,4 +1,5 @@
 import { getChristmasWindow, inChristmasCohort, isChristmasFree, phaseOf } from "@/lib/christmas";
+import { writeBotExport } from "@/lib/bot/export";
 import { db } from "@/lib/db";
 import { addFoundingCredit, expireCredit } from "@/lib/ledger/credit";
 import { finaliseCharges } from "@/lib/ledger/charge";
@@ -199,6 +200,9 @@ export const JOBS = {
     });
     return { verifications: v.count, sessions: s.count, errors: e.count };
   },
+
+  /** Daily 02:00: the bots' CSVs (stats, members by source, stores) for the last 30 days. */
+  "bot-export": (now: Date) => writeBotExport(now),
 } satisfies Record<string, (now: Date) => Promise<Record<string, unknown>>>;
 
 export type JobName = keyof typeof JOBS;

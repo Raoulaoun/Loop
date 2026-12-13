@@ -16,6 +16,7 @@ const SCHEDULE = [
   { job: "budget-reset", when: (t) => t.day === 1 },
   { job: "expire-claims", when: (t) => t.hour === 2 },
   { job: "end-perks", when: (t) => t.hour === 2 },
+  { job: "bot-export", when: (t) => t.hour === 2 },
   { job: "cleanup", when: (t) => t.hour === 3 },
   { job: "partner-earnings", when: (t) => t.day === 2 && t.hour === 3 },
   { job: "credit-expiry", when: (t) => t.day === 1 && t.hour === 4 },

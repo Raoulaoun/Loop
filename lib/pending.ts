@@ -22,6 +22,8 @@ export const pendingSchema = z.object({
       consent: z.boolean(),
       shop: z.string().optional(),
       shopContact: z.boolean().optional(),
+      /** ?src= tag from the join link (lib/members/source.ts). */
+      src: z.string().optional(),
     })
     .optional(),
   store: z
@@ -87,4 +89,9 @@ export async function attributionCookies() {
     deviceId: jar.get("loop_device")?.value ?? null,
     campaignSlug: jar.get("loop_campaign")?.value ?? null,
   };
+}
+
+/** The ?src= tag proxy.ts kept from the visitor's landing page, if any. */
+export async function srcCookie(): Promise<string | null> {
+  return (await cookies()).get("loop_src")?.value ?? null;
 }

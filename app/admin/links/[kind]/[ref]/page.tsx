@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -18,6 +19,7 @@ export default async function LinkPage({
   params,
   searchParams,
 }: PageProps<"/admin/links/[kind]/[ref]">) {
+  await requireAdmin(); // not open to viewers (lib/auth/guards.ts)
   const { kind: rawKind, ref: rawRef } = await params;
   const kind = KINDS.find((k) => k.toLowerCase() === rawKind);
   if (!kind) notFound();

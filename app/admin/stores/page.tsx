@@ -1,3 +1,4 @@
+import { requireAdminArea } from "@/lib/auth";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cx, Empty, PageTitle, StoreStatusChip, Table } from "@/components/ui";
@@ -20,6 +21,7 @@ const FILTERS: { value: StoreStatus | ""; label: string }[] = [
 
 /** Board L · Stores. */
 export default async function StoresPage({ searchParams }: PageProps<"/admin/stores">) {
+  await requireAdminArea();
   const sp = await searchParams;
   const status = ([sp.status].flat()[0] ?? "") as StoreStatus | "";
   const q = ([sp.q].flat()[0] ?? "").trim();

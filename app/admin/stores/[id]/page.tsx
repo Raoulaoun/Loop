@@ -1,3 +1,4 @@
+import { isViewerOnly, requireAdminArea } from "@/lib/auth";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -30,6 +31,8 @@ export const metadata: Metadata = { title: "Store details" };
 
 /** Board M · Store details. */
 export default async function AdminStorePage({ params }: PageProps<"/admin/stores/[id]">) {
+  // Viewers (read-only): no forms, no owner names or numbers, no internal notes.
+  const viewer = isViewerOnly(await requireAdminArea());
   const { id } = await params;
   const store = await db.store.findUnique({
     where: { id },
@@ -123,84 +126,97 @@ export default async function AdminStorePage({ params }: PageProps<"/admin/store
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="flex flex-col gap-4">
-          <SectionTitle>Status</SectionTitle>
-          <ActionForm action={storeStatusAction} className="flex flex-col gap-3">
-            <input type="hidden" name="storeId" value={store.id} />
-            <Input
-              name="reason"
-              placeholder="Reason sent to the store (optional)"
-              maxLength={200}
-              aria-label="Reason"
-            />
-            <div className="flex flex-wrap gap-2">
-              {statusButtons
-                .filter((b) => b.show)
-                .map((b) => (
-                  <SubmitButton
-                    key={b.action}
-                    name="action"
-                    value={b.action}
-                    variant={b.danger ? "danger" : "secondary"}
-                    size="sm"
-                  >
-                    {b.label}
-                  </SubmitButton>
-                ))}
-            </div>
-          </ActionForm>
-          <SectionTitle className="mt-2">Price, budget and notes</SectionTitle>
-          <ActionForm action={storeUpdateAction} className="grid gap-3 sm:grid-cols-2">
-            <input type="hidden" name="storeId" value={store.id} />
-            <Field
-              label="Price per lead ($)"
-              htmlFor="price"
-              hint={`Category default ${usd(store.category.leadPriceCents)}. New leads only.`}
-            >
+        {viewer ? (
+          <Card className="flex flex-col gap-1">
+            <SectionTitle className="mb-2">Price and budget</SectionTitle>
+            <DefinitionRow label="Price per lead">{usd(store.leadPriceCents)}</DefinitionRow>
+            <DefinitionRow label="Monthly budget">
+              {store.monthlyCapCents ? usd(store.monthlyCapCents) : "No limit"}
+            </DefinitionRow>
+          </Card>
+        ) : (
+          <Card className="flex flex-col gap-4">
+            <SectionTitle>Status</SectionTitle>
+            <ActionForm action={storeStatusAction} className="flex flex-col gap-3">
+              <input type="hidden" name="storeId" value={store.id} />
               <Input
-                id="price"
-                name="price"
-                inputMode="decimal"
-                defaultValue={(store.leadPriceCents / 100).toFixed(2)}
+                name="reason"
+                placeholder="Reason sent to the store (optional)"
+                maxLength={200}
+                aria-label="Reason"
               />
-              <FieldError name="price" />
-            </Field>
-            <Field label="Monthly budget ($)" htmlFor="cap" optional>
-              <Input
-                id="cap"
-                name="cap"
-                inputMode="decimal"
-                defaultValue={store.monthlyCapCents ? (store.monthlyCapCents / 100).toFixed(2) : ""}
-                placeholder="No limit"
-              />
-              <FieldError name="cap" />
-            </Field>
-            <div className="sm:col-span-2">
-              <Field label="Internal notes" htmlFor="notes" hint="Only admins see these.">
-                <Textarea
-                  id="notes"
-                  name="notes"
-                  rows={3}
-                  defaultValue={store.internalNotes ?? ""}
-                  maxLength={2000}
+              <div className="flex flex-wrap gap-2">
+                {statusButtons
+                  .filter((b) => b.show)
+                  .map((b) => (
+                    <SubmitButton
+                      key={b.action}
+                      name="action"
+                      value={b.action}
+                      variant={b.danger ? "danger" : "secondary"}
+                      size="sm"
+                    >
+                      {b.label}
+                    </SubmitButton>
+                  ))}
+              </div>
+            </ActionForm>
+            <SectionTitle className="mt-2">Price, budget and notes</SectionTitle>
+            <ActionForm action={storeUpdateAction} className="grid gap-3 sm:grid-cols-2">
+              <input type="hidden" name="storeId" value={store.id} />
+              <Field
+                label="Price per lead ($)"
+                htmlFor="price"
+                hint={`Category default ${usd(store.category.leadPriceCents)}. New leads only.`}
+              >
+                <Input
+                  id="price"
+                  name="price"
+                  inputMode="decimal"
+                  defaultValue={(store.leadPriceCents / 100).toFixed(2)}
                 />
+                <FieldError name="price" />
               </Field>
-            </div>
-            <div className="sm:col-span-2">
-              <SubmitButton variant="secondary">Save</SubmitButton>
-            </div>
-          </ActionForm>
-        </Card>
+              <Field label="Monthly budget ($)" htmlFor="cap" optional>
+                <Input
+                  id="cap"
+                  name="cap"
+                  inputMode="decimal"
+                  defaultValue={
+                    store.monthlyCapCents ? (store.monthlyCapCents / 100).toFixed(2) : ""
+                  }
+                  placeholder="No limit"
+                />
+                <FieldError name="cap" />
+              </Field>
+              <div className="sm:col-span-2">
+                <Field label="Internal notes" htmlFor="notes" hint="Only admins see these.">
+                  <Textarea
+                    id="notes"
+                    name="notes"
+                    rows={3}
+                    defaultValue={store.internalNotes ?? ""}
+                    maxLength={2000}
+                  />
+                </Field>
+              </div>
+              <div className="sm:col-span-2">
+                <SubmitButton variant="secondary">Save</SubmitButton>
+              </div>
+            </ActionForm>
+          </Card>
+        )}
 
         <Card className="flex flex-col gap-1">
           <SectionTitle className="mb-2">Details</SectionTitle>
-          {store.users.map((u) => (
-            <DefinitionRow key={u.userId} label={u.role === "STORE_OWNER" ? "Owner" : "Staff"}>
-              {u.user.name} · {u.user.deletedAt ? "deleted" : formatPhone(u.user.phone)}
-            </DefinitionRow>
-          ))}
+          {!viewer &&
+            store.users.map((u) => (
+              <DefinitionRow key={u.userId} label={u.role === "STORE_OWNER" ? "Owner" : "Staff"}>
+                {u.user.name} · {u.user.deletedAt ? "deleted" : formatPhone(u.user.phone)}
+              </DefinitionRow>
+            ))}
           <DefinitionRow label="Receipts to">
-            {store.receiptsBy === "EMAIL" ? store.invoiceEmail : "WhatsApp"}
+            {store.receiptsBy === "EMAIL" ? (viewer ? "Email" : store.invoiceEmail) : "WhatsApp"}
           </DefinitionRow>
           <DefinitionRow label="Registration no.">{store.registrationNo ?? "–"}</DefinitionRow>
           <DefinitionRow label="Introducer">
@@ -212,33 +228,37 @@ export default async function AdminStorePage({ params }: PageProps<"/admin/store
           </DefinitionRow>
           <DefinitionRow label="Area">{store.profile?.area ?? "–"}</DefinitionRow>
           <DefinitionRow label="Lead alerts">{store.alertsOn ? "On" : "Off"}</DefinitionRow>
-          <SectionTitle className="mt-4 mb-2">Add credit</SectionTitle>
-          <ActionForm
-            action={creditLineAction}
-            resetOnSuccess
-            className="grid gap-2 sm:grid-cols-[auto_1fr]"
-          >
-            <input type="hidden" name="storeId" value={store.id} />
-            <Select name="kind" defaultValue="FOUNDING" aria-label="Type">
-              <option value="FOUNDING">Founding</option>
-              <option value="ADJUSTMENT">Adjustment</option>
-            </Select>
-            <Input
-              name="amount"
-              inputMode="decimal"
-              placeholder="Amount ($), e.g. 10 or -5"
-              aria-label="Amount"
-            />
-            <div className="sm:col-span-2">
-              <Input name="note" placeholder="Note" maxLength={200} aria-label="Note" />
-              <FieldError name="amount" />
-            </div>
-            <div className="sm:col-span-2">
-              <SubmitButton variant="secondary" size="sm">
-                Add line
-              </SubmitButton>
-            </div>
-          </ActionForm>
+          {!viewer && (
+            <>
+              <SectionTitle className="mt-4 mb-2">Add credit</SectionTitle>
+              <ActionForm
+                action={creditLineAction}
+                resetOnSuccess
+                className="grid gap-2 sm:grid-cols-[auto_1fr]"
+              >
+                <input type="hidden" name="storeId" value={store.id} />
+                <Select name="kind" defaultValue="FOUNDING" aria-label="Type">
+                  <option value="FOUNDING">Founding</option>
+                  <option value="ADJUSTMENT">Adjustment</option>
+                </Select>
+                <Input
+                  name="amount"
+                  inputMode="decimal"
+                  placeholder="Amount ($), e.g. 10 or -5"
+                  aria-label="Amount"
+                />
+                <div className="sm:col-span-2">
+                  <Input name="note" placeholder="Note" maxLength={200} aria-label="Note" />
+                  <FieldError name="amount" />
+                </div>
+                <div className="sm:col-span-2">
+                  <SubmitButton variant="secondary" size="sm">
+                    Add line
+                  </SubmitButton>
+                </div>
+              </ActionForm>
+            </>
+          )}
         </Card>
       </div>
 

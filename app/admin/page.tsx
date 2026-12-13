@@ -3,7 +3,7 @@ import Link from "next/link";
 import { DemoAdminCard } from "@/components/demo";
 import { Card, PageTitle, SectionTitle, Stat, Table } from "@/components/ui";
 import { adminQueues } from "@/lib/admin/counts";
-import { requireAdmin } from "@/lib/auth";
+import { isViewerOnly, requireAdminArea } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { usd } from "@/lib/money";
 import { beirutMonthRange, formatDateTime, greeting } from "@/lib/time";
@@ -19,7 +19,9 @@ type MoneyRow = {
 
 /** Board G · Admin overview. */
 export default async function AdminOverview() {
-  const me = await requireAdmin();
+  const me = await requireAdminArea();
+  // Viewers (read-only): the numbers only, without queues, demo tools or the activity log.
+  const viewer = isViewerOnly(me);
   const now = new Date();
   const { start, end } = beirutMonthRange(now);
   const [q, members, newMembers, active, live, paused, leads, money, recent] = await Promise.all([
@@ -37,7 +39,7 @@ export default async function AdminOverview() {
         SUM(CASE WHEN type = 'TOPUP' AND "createdAt" >= ${start} AND "createdAt" < ${end} THEN "cashCents" ELSE 0 END) AS topups,
         SUM("amountCents") AS liability
       FROM "LedgerEntry" WHERE status <> 'VOID'`,
-    db.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 12 }),
+    viewer ? [] : db.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 12 }),
   ]);
   const m = money[0];
   const num = (v: bigint | null) => Number(v ?? 0);
@@ -54,27 +56,29 @@ export default async function AdminOverview() {
         title={`${greeting(now)}, ${me.name?.split(" ")[0] ?? "admin"}`}
         sub="Loop this month"
       />
-      <DemoAdminCard />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {queues.map((x) => (
-          <Link
-            key={x.href}
-            href={x.href}
-            className="border-mint-line text-ink hover:border-emerald hover:text-ink rounded-2xl border bg-white p-4.5 no-underline"
-          >
-            <p className="text-muted text-[13px]">{x.label}</p>
-            <p
-              className={
-                x.n
-                  ? "text-emerald mt-1.5 text-[28px] font-medium"
-                  : "mt-1.5 text-[28px] font-medium"
-              }
+      {!viewer && <DemoAdminCard />}
+      {!viewer && (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {queues.map((x) => (
+            <Link
+              key={x.href}
+              href={x.href}
+              className="border-mint-line text-ink hover:border-emerald hover:text-ink rounded-2xl border bg-white p-4.5 no-underline"
             >
-              {x.n}
-            </p>
-          </Link>
-        ))}
-      </div>
+              <p className="text-muted text-[13px]">{x.label}</p>
+              <p
+                className={
+                  x.n
+                    ? "text-emerald mt-1.5 text-[28px] font-medium"
+                    : "mt-1.5 text-[28px] font-medium"
+                }
+              >
+                {x.n}
+              </p>
+            </Link>
+          ))}
+        </div>
+      )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat
           dark
@@ -112,18 +116,20 @@ export default async function AdminOverview() {
           sub="active ÷ members"
         />
       </div>
-      <Card className="flex flex-col gap-4">
-        <SectionTitle>Recent activity</SectionTitle>
-        <Table head={["When", "Action", "Target"]}>
-          {recent.map((r) => (
-            <tr key={r.id}>
-              <td className="text-muted whitespace-nowrap">{formatDateTime(r.createdAt)}</td>
-              <td className="font-mono text-xs">{r.action}</td>
-              <td className="text-muted font-mono text-xs">{r.target}</td>
-            </tr>
-          ))}
-        </Table>
-      </Card>
+      {!viewer && (
+        <Card className="flex flex-col gap-4">
+          <SectionTitle>Recent activity</SectionTitle>
+          <Table head={["When", "Action", "Target"]}>
+            {recent.map((r) => (
+              <tr key={r.id}>
+                <td className="text-muted whitespace-nowrap">{formatDateTime(r.createdAt)}</td>
+                <td className="font-mono text-xs">{r.action}</td>
+                <td className="text-muted font-mono text-xs">{r.target}</td>
+              </tr>
+            ))}
+          </Table>
+        </Card>
+      )}
     </>
   );
 }

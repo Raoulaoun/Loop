@@ -2,7 +2,10 @@ import { db } from "@/lib/db";
 import type { LedgerType, PerkStatus, StoreStatus } from "@/lib/generated/prisma/client";
 import { settingDefaults } from "@/lib/settings";
 
-const TABLES = [
+export const TABLES = [
+  "BotExport",
+  "JoinStart",
+  "JoinVisit",
   "LinkClick",
   "ApiKey",
   "AuditLog",

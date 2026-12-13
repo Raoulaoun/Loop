@@ -3,6 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 // Keeps attribution signals for sign-up (rule 11):
 //  ?ref=CODE        → loop_ref cookie, 30 days (the link wins over a typed code)
 //  ?utm_source=...  → loop_utm cookie, 30 days
+//  ?src=ig_bio      → loop_src cookie, 30 days (sign-up source tag, lib/members/source.ts)
 //  loop_device      → random device id, 2 years (blocks self-referrals, counts link visitors)
 const THIRTY_DAYS = 60 * 60 * 24 * 30;
 
@@ -28,6 +29,16 @@ export function proxy(request: NextRequest) {
   const utm = url.searchParams.get("utm_source");
   if (utm && /^[\w.-]{1,40}$/.test(utm)) {
     res.cookies.set("loop_utm", utm.toLowerCase(), {
+      maxAge: THIRTY_DAYS,
+      httpOnly: true,
+      sameSite: "lax",
+      secure,
+      path: "/",
+    });
+  }
+  const src = url.searchParams.get("src")?.trim().toLowerCase();
+  if (src && /^[a-z0-9][a-z0-9_.-]{0,59}$/.test(src)) {
+    res.cookies.set("loop_src", src, {
       maxAge: THIRTY_DAYS,
       httpOnly: true,
       sameSite: "lax",

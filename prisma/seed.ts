@@ -731,6 +731,17 @@ async function main() {
     },
   });
 
+  // Viewer: read-only admin (lib/auth/guards.ts), e.g. for a stats bot's own WhatsApp number.
+  await db.user.create({
+    data: {
+      phone: testPhone("+961 70 000 009"),
+      name: "Stats bot",
+      roles: ["VIEWER"],
+      verifiedAt: ago(10),
+      createdAt: ago(10),
+    },
+  });
+
   // Categories
   const categoryIds = {} as Record<CategoryKey, { id: string; price: number }>;
   for (const c of CATEGORIES) {

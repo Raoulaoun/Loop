@@ -7,7 +7,7 @@ export const STORE_COOKIE = "loop_store";
 
 /** Where a user lands after sign-in (spec: admin → store owner → partner → member). */
 export function homeFor(user: Pick<CurrentUser, "roles">): string {
-  if (user.roles.includes("ADMIN")) return "/admin";
+  if (canSeeAdmin(user)) return "/admin";
   if (user.roles.includes("STORE_OWNER") || user.roles.includes("STORE_STAFF")) return "/store";
   if (user.roles.includes("PARTNER")) return "/partner";
   if (user.roles.includes("MEMBER")) return "/me";
@@ -17,7 +17,7 @@ export function homeFor(user: Pick<CurrentUser, "roles">): string {
 /** Areas a user can switch between (shown in the account menu). */
 export function areasFor(user: Pick<CurrentUser, "roles">): { href: string; label: string }[] {
   const out: { href: string; label: string }[] = [];
-  if (user.roles.includes("ADMIN")) out.push({ href: "/admin", label: "Admin" });
+  if (canSeeAdmin(user)) out.push({ href: "/admin", label: "Admin" });
   if (user.roles.includes("STORE_OWNER") || user.roles.includes("STORE_STAFF"))
     out.push({ href: "/store", label: "Store panel" });
   if (user.roles.includes("PARTNER")) out.push({ href: "/partner", label: "Partner dashboard" });
@@ -37,7 +37,33 @@ export async function requireRole(role: Role, next?: string): Promise<CurrentUse
   return user;
 }
 
-export const requireAdmin = (next = "/admin") => requireRole("ADMIN", next);
+/**
+ * Admins, and viewers: the read-only admin role (dashboards and store pages, no writes, no
+ * member personal data). Every admin write goes through adminForAction, which is ADMIN only.
+ */
+export function canSeeAdmin(user: Pick<CurrentUser, "roles">): boolean {
+  return user.roles.includes("ADMIN") || user.roles.includes("VIEWER");
+}
+export function isViewerOnly(user: Pick<CurrentUser, "roles">): boolean {
+  return user.roles.includes("VIEWER") && !user.roles.includes("ADMIN");
+}
+
+/** Admin pages a viewer may open; every other admin page calls requireAdmin(). */
+export const VIEWER_PAGES = ["/admin", "/admin/stores", "/admin/stores/[id]", "/admin/signups"];
+
+/** The admin layout and the pages in VIEWER_PAGES: admins and viewers. */
+export async function requireAdminArea(next = "/admin"): Promise<CurrentUser> {
+  const user = await requireUser(next);
+  if (!canSeeAdmin(user)) redirect(homeFor(user));
+  return user;
+}
+
+/** Admin only. A viewer is sent back to the overview. */
+export async function requireAdmin(next = "/admin"): Promise<CurrentUser> {
+  const user = await requireUser(next);
+  if (user.roles.includes("ADMIN")) return user;
+  redirect(canSeeAdmin(user) ? "/admin" : homeFor(user));
+}
 export const requirePartner = (next = "/partner") => requireRole("PARTNER", next);
 
 export async function requireMember(next = "/me") {

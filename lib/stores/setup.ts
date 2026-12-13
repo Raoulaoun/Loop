@@ -1,5 +1,5 @@
 import { AppError } from "@/lib/errors";
-import type { ReceiptChannel, SellType } from "@/lib/generated/prisma/client";
+import type { Prisma, ReceiptChannel, SellType } from "@/lib/generated/prisma/client";
 import { transaction, type Tx } from "@/lib/tx";
 import { openReview } from "./content";
 import { PERK_EXPLAINER, receiptsInput } from "./signup";
@@ -8,15 +8,24 @@ import { PERK_EXPLAINER, receiptsInput } from "./signup";
 
 export type SetupStep = { key: string; title: string; done: boolean; href: string; hint: string };
 
+/** What the checklist needs to load for a store. */
+export const SETUP_INCLUDE = {
+  profile: true,
+  photos: { where: { reviewStatus: { not: "REJECTED" } } },
+  perks: { where: { status: { in: ["DRAFT", "IN_REVIEW", "LIVE", "PAUSED"] } } },
+} satisfies Prisma.StoreInclude;
+type SetupStore = Prisma.StoreGetPayload<{ include: typeof SETUP_INCLUDE }>;
+
 export async function setupSteps(client: Pick<Tx, "store">, storeId: string): Promise<SetupStep[]> {
   const store = await client.store.findUniqueOrThrow({
     where: { id: storeId },
-    include: {
-      profile: true,
-      photos: { where: { reviewStatus: { not: "REJECTED" } } },
-      perks: { where: { status: { in: ["DRAFT", "IN_REVIEW", "LIVE", "PAUSED"] } } },
-    },
+    include: SETUP_INCLUDE,
   });
+  return stepsFor(store);
+}
+
+/** The checklist for a store loaded with SETUP_INCLUDE. */
+export function stepsFor(store: SetupStore): SetupStep[] {
   const p = store.profile;
   return [
     {

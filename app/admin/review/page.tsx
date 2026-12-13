@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -43,6 +44,7 @@ const PROFILE_FIELDS = [
 
 /** Board H · Review queue. */
 export default async function ReviewPage({ searchParams }: PageProps<"/admin/review">) {
+  await requireAdmin(); // not open to viewers (lib/auth/guards.ts)
   const sp = await searchParams;
   const [items, recent, foundingLeads] = await Promise.all([
     db.reviewItem.findMany({ where: { status: "WAITING" }, orderBy: { createdAt: "asc" } }),

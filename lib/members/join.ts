@@ -1,4 +1,5 @@
 import { freshCode, newInviteCode, newMemberNo } from "@/lib/codes";
+import { markJoinVerified, pickSrc } from "@/lib/members/source";
 import { AppError } from "@/lib/errors";
 import { resolveAttribution, type AttributionInput } from "@/lib/attribution";
 import { transaction } from "@/lib/tx";
@@ -35,6 +36,8 @@ export async function joinLoop(
     shopContact?: boolean;
     /** Last Loop campaign link clicked (/go/<slug>, lib/links), recorded on the member. */
     campaignSlug?: string | null;
+    /** ?src= tag from the join link (lib/members/source.ts); "unknown" when missing. */
+    src?: string | null;
   } & Omit<AttributionInput, "phone">,
   now = new Date(),
 ) {
@@ -82,6 +85,7 @@ export async function joinLoop(
         roles: user.roles.includes("MEMBER") ? user.roles : [...user.roles, "MEMBER"],
       },
     });
+    await markJoinVerified(tx, user.phone, now);
     return tx.member.create({
       data: {
         userId: user.id,
@@ -91,6 +95,7 @@ export async function joinLoop(
         ...attribution,
         storeId: fromShop?.id ?? null,
         campaignId: campaign?.id ?? null,
+        src: pickSrc(input.src),
         joinedAt: now,
         consents: {
           create: [

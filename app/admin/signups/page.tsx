@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ButtonLink, Chip, cx, Empty, PageTitle, Table } from "@/components/ui";
+import { isViewerOnly, requireAdminArea } from "@/lib/auth";
 import { formatPhone } from "@/lib/phone";
 import { listSignups, type SignupStatus } from "@/lib/stores/signup";
 import { formatDateTime } from "@/lib/time";
@@ -17,6 +18,8 @@ const TONE = { unverified: "amber", verified: "blue", live: "green" } as const;
 
 /** Admin · every store sign-up, from "Create my store" on. */
 export default async function SignupsPage({ searchParams }: PageProps<"/admin/signups">) {
+  // Viewers (read-only) don't get the owners' numbers or the CSV export.
+  const viewer = isViewerOnly(await requireAdminArea());
   const sp = await searchParams;
   const status = FILTERS.find((f) => f.value === [sp.status].flat()[0])?.value ?? null;
   const rows = await listSignups(status ?? undefined);
@@ -28,9 +31,11 @@ export default async function SignupsPage({ searchParams }: PageProps<"/admin/si
         title="Store sign-ups"
         sub="Every store from the moment it taps Create my store. Unverified: the WhatsApp code wasn't entered yet. Verified: setting up or in review. Live: approved. Times are Beirut time."
         action={
-          <ButtonLink href={`/admin/signups/export${q}`} variant="secondary" size="sm">
-            Export CSV
-          </ButtonLink>
+          viewer ? undefined : (
+            <ButtonLink href={`/admin/signups/export${q}`} variant="secondary" size="sm">
+              Export CSV
+            </ButtonLink>
+          )
         }
       />
       <div className="flex flex-wrap gap-2">
@@ -66,7 +71,9 @@ export default async function SignupsPage({ searchParams }: PageProps<"/admin/si
                 )}
               </td>
               <td className="whitespace-nowrap">
-                {r.phone ? (
+                {viewer && r.phone ? (
+                  "Hidden"
+                ) : r.phone ? (
                   <a
                     href={`https://wa.me/${r.phone.replace(/\D/g, "")}`}
                     target="_blank"

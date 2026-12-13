@@ -142,6 +142,7 @@ Railway cron runs in UTC and Beirut moves between UTC+2 and UTC+3, so instead of
 | christmas          | Hourly                 | Christmas offer edges: re-check store states; after it, grant postponed founding credit |
 | expire-claims      | Daily 02:05            | ISSUED claims past their expiry become EXPIRED                                          |
 | end-perks          | Daily 02:05            | Perks past their end date become ENDED                                                  |
+| bot-export         | Daily 02:05            | The bots' CSVs (stats, members by source, stores) for the last 30 days                  |
 | cleanup            | Daily 03:05            | Delete old phone verifications and expired sessions                                     |
 | partner-earnings   | 2nd of the month 03:05 | Work out last month's partner earnings (rule 12)                                        |
 | credit-expiry      | 1st of the month 04:05 | Expire credit older than 12 months (rule 10)                                            |
@@ -198,6 +199,25 @@ Admin → **Links** shows every shareable link: partner links (`/r/CODE`), membe
 - Sign-ups are members who joined in the period through the link or its typed code. Conversion is visitors who clicked and then joined on the same device ÷ unique visitors. Revenue is the cash stores paid for those members' leads, to date, after refunds.
 - A campaign link opens a Loop page (home, `/perks`, `/join`, `/for-stores`, `/earn` or a store page) marked `utm_source=loop`. The last campaign clicked in 30 days is saved on the member (`Member.campaignId`); it doesn't change rule 11 attribution.
 - **API for bots (Grok):** Admin → Links → API access → **Make key** (shown once; only its hash is stored; revoke there). **Copy instructions for Grok** gives a brief to paste into the bot. The API is at `/api/v1` (GET it for the description) and takes `Authorization: Bearer <key>`: `GET/POST /api/v1/campaigns`, `GET /api/v1/campaigns/{slug}`, `POST /api/v1/campaigns/{slug}/archive`, `GET /api/v1/summary`. It sees campaign links in full and only totals for partner, member and shop links, never names or phone numbers. Campaigns it makes and stops are in the audit log as `api:<key name>`.
+
+## Stats for the AI bots
+
+Read-only business numbers, no personal data (`lib/bot/`). Set `BOT_STATS_KEY` on Railway
+(`openssl rand -hex 32`); the bots send it as `Authorization: Bearer <key>`. Only `/api/bot/*`
+accepts it, those routes only read, and each key gets 60 requests an hour.
+
+- `GET /api/bot/stats?from=2026-12-01&to=2026-12-07&group_by=day|week` (default: the last 7 days,
+  by day, Beirut time): sign-ups by source and verified/unverified, claims, stores, top-ups, funnel.
+- `GET /api/bot/export/latest?file=stats.csv|members_by_source.csv|stores.csv`: the nightly CSVs
+  (job `bot-export`, 02:00 Beirut, last 30 full days), kept 14 days in the database.
+
+Sources: a link like `/join?src=ig_bio` (or any page with `?src=`, kept 30 days in a cookie) saves
+`ig_bio` on the member; no tag is `unknown`. "Unverified" counts numbers sent a code from `/join`
+that never became members; only an HMAC of the number is kept for that.
+
+**Viewers** are a read-only admin role: overview, stores and store sign-ups, with no forms, no
+owner numbers and no exports. Add one in Admin → Settings → Viewers; they sign in at `/signin`
+with a WhatsApp code like everyone else (there are no passwords).
 
 ## Monitoring
 

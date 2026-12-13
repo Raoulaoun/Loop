@@ -19,6 +19,7 @@ enum Role {
   STORE_STAFF
   PARTNER
   ADMIN
+  VIEWER // read-only admin: dashboards and store pages, no writes, no member data
 }
 
 enum MemberSourceType {
@@ -241,6 +242,7 @@ model Member {
   campaignId  String? // last Loop campaign link (/go/<slug>) clicked before sign-up
   campaign    Campaign?        @relation(fields: [campaignId], references: [id])
   activatedAt DateTime? // first claim; counts for partners from here
+  src         String           @default("unknown") // ?src= on the join link (lib/members/source.ts)
   joinedAt    DateTime         @default(now())
 
   claims   Claim[]
@@ -546,6 +548,40 @@ model LinkClick {
 
   @@index([kind, ref, createdAt])
   @@index([createdAt])
+}
+
+/// One visit to /join (lib/members/source.ts): device id and ?src only, for the sign-up funnel.
+model JoinVisit {
+  id        String   @id @default(cuid())
+  visitorId String
+  src       String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([visitorId, createdAt])
+}
+
+/// A code sent from /join. No number is kept, only its HMAC, so sign-ups that were never
+/// confirmed can be counted. verifiedAt is set when that number becomes a member.
+model JoinStart {
+  id         String    @id @default(cuid())
+  phoneHash  String
+  src        String
+  verifiedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([createdAt])
+  @@index([phoneHash])
+}
+
+/// Nightly CSV for the bots (lib/bot/export.ts): counts and store data only, no personal data.
+model BotExport {
+  id        String   @id @default(cuid())
+  file      String // stats.csv | members_by_source.csv | stores.csv
+  content   String
+  createdAt DateTime @default(now())
+
+  @@index([file, createdAt])
 }
 
 /// Key for the links API (/api/v1), e.g. for the bot that runs Loop's social pages. Only the hash is kept.

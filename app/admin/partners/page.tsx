@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import type { Metadata } from "next";
 import {
   approvePartnerAction,
@@ -30,6 +31,7 @@ const pct = (bps: number) => (bps / 100).toLocaleString("en-US", { maximumFracti
 
 /** Board K · Partners and payouts. */
 export default async function PartnersPage({ searchParams }: PageProps<"/admin/partners">) {
+  await requireAdmin(); // not open to viewers (lib/auth/guards.ts)
   const sp = await searchParams;
   const now = new Date();
   const [applied, partners, settings, earnings] = await Promise.all([

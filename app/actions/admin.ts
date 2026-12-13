@@ -6,6 +6,7 @@ import { z } from "zod";
 import { attempt, parseForm, type FormState } from "@/lib/actions";
 import { adminStoreStatus, adminUpdateStore } from "@/lib/admin/stores";
 import { saveCategory, saveSettings } from "@/lib/admin/settings";
+import { addViewer, removeViewer } from "@/lib/admin/viewers";
 import { adminForAction } from "@/lib/auth/guards";
 import { decideDispute } from "@/lib/disputes";
 import { AppError } from "@/lib/errors";
@@ -398,5 +399,29 @@ export async function categoryAction(_: FormState, form: FormData): Promise<Form
     );
     revalidatePath("/admin/settings");
     return { status: "ok", message: "Saved." };
+  });
+}
+
+// ─── Viewers (read-only admin role) ──────────────────────────────────────────
+
+export async function viewerAction(_: FormState, form: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const a = await admin();
+    const d = parseForm(
+      z.object({
+        op: z.enum(["add", "remove"]),
+        phone: z.string().optional(),
+        name: z.string().trim().max(80).optional(),
+        userId: z.string().optional(),
+      }),
+      form,
+    );
+    if (d.op === "add") {
+      if (!d.phone)
+        throw new AppError("INVALID_INPUT", undefined, { fields: { phone: "Enter a number." } });
+      await addViewer(d.phone, d.name || null, a.id);
+    } else if (d.userId) await removeViewer(d.userId, a.id);
+    revalidatePath("/admin/settings");
+    return { status: "ok", message: d.op === "add" ? "Viewer added." : "Viewer removed." };
   });
 }

@@ -1,6 +1,11 @@
+import { requireAdmin } from "@/lib/auth";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { categoryAction, settingsAction } from "@/app/actions/admin";
+import { categoryAction, settingsAction, viewerAction } from "@/app/actions/admin";
+import { PhoneInput } from "@/components/auth";
+import { listViewers } from "@/lib/admin/viewers";
+import { formatPhone } from "@/lib/phone";
+import { formatDate } from "@/lib/time";
 import { ActionForm, FieldError, SubmitButton } from "@/components/forms";
 import { Card, Checkbox, Input, PageTitle, SectionTitle, Textarea } from "@/components/ui";
 import { db } from "@/lib/db";
@@ -26,12 +31,14 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
 
 /** Settings (not drawn on the canvas): prices, packs, credit, partner terms. */
 export default async function SettingsPage() {
-  const [s, categories] = await Promise.all([
+  await requireAdmin(); // not open to viewers (lib/auth/guards.ts)
+  const [s, categories, viewers] = await Promise.all([
     getAllSettings(db),
     db.category.findMany({
       orderBy: { name: "asc" },
       include: { _count: { select: { stores: true } } },
     }),
+    listViewers(),
   ]);
   const packs = [0, 1, 2].map((i) => s.topupPacks[i]);
 
@@ -41,6 +48,50 @@ export default async function SettingsPage() {
         title="Settings"
         sub="Every change is logged. Changes apply from now on; past charges and earnings stay as they were."
       />
+
+      <Card className="flex flex-col gap-4">
+        <SectionTitle>Viewers (read-only admin)</SectionTitle>
+        <p className="text-muted text-sm">
+          Viewers sign in at /signin with a WhatsApp code to their number, like everyone else. They
+          see the overview and store pages only: no forms, no member data, no exports. For the AI
+          bots, use the stats API key (BOT_STATS_KEY) instead.
+        </p>
+        {viewers.length > 0 && (
+          <ul className="divide-mint-line flex flex-col divide-y text-sm">
+            {viewers.map((v) => (
+              <li key={v.id} className="flex items-center justify-between gap-3 py-2.5">
+                <span>
+                  {v.name ?? "Viewer"} · {formatPhone(v.phone)}{" "}
+                  <span className="text-muted">
+                    · {v.verifiedAt ? "signed in" : "hasn't signed in yet"} · added{" "}
+                    {formatDate(v.createdAt)}
+                  </span>
+                </span>
+                <ActionForm action={viewerAction}>
+                  <input type="hidden" name="op" value="remove" />
+                  <input type="hidden" name="userId" value={v.id} />
+                  <SubmitButton variant="secondary" size="sm">
+                    Remove
+                  </SubmitButton>
+                </ActionForm>
+              </li>
+            ))}
+          </ul>
+        )}
+        <ActionForm
+          action={viewerAction}
+          resetOnSuccess
+          className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]"
+        >
+          <input type="hidden" name="op" value="add" />
+          <PhoneInput />
+          <label className="flex flex-col gap-1.5 text-[15px]">
+            Name (optional)
+            <Input name="name" maxLength={80} placeholder="Stats bot" />
+          </label>
+          <SubmitButton variant="secondary">Add viewer</SubmitButton>
+        </ActionForm>
+      </Card>
 
       <Card className="flex flex-col gap-4">
         <SectionTitle>Categories and price per lead</SectionTitle>
