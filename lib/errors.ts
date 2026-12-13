@@ -12,6 +12,9 @@ export const ERROR_MESSAGES = {
   WHATSAPP_UNAVAILABLE: "We couldn't send the WhatsApp message. Try again in a minute.",
   NOT_SIGNED_IN: "Sign in to continue.",
   FORBIDDEN: "You don't have access to this page.",
+  LOGIN_WRONG: "That username and password don't match.",
+  LOGIN_LOCKED: "Too many wrong tries. Wait an hour and try again.",
+  LOGIN_TAKEN: "That username is taken. Pick another.",
   // members and claims
   NOT_A_MEMBER: "Join Loop to claim perks.",
   CONSENT_REQUIRED: "Tick the box to agree before joining.",

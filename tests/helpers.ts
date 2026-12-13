@@ -4,6 +4,7 @@ import { settingDefaults } from "@/lib/settings";
 
 export const TABLES = [
   "BotExport",
+  "PasswordAttempt",
   "JoinVisit",
   "LinkClick",
   "ApiKey",

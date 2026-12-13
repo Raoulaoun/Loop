@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { attempt, clientIp, parseForm, type FormState } from "@/lib/actions";
 import { checkCode, endSession, homeFor, requestCode, startSession } from "@/lib/auth";
+import { passwordSignIn } from "@/lib/auth/password";
 import { getCurrentUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { AppError, ERROR_MESSAGES } from "@/lib/errors";
@@ -51,6 +52,23 @@ export async function signInAction(_: FormState, form: FormData): Promise<FormSt
       form,
     );
     await sendAndGo({ phone, purpose: "signin", next: safeNext(next) });
+  });
+}
+
+/** /signin/viewer: username and password, viewer-only accounts (lib/auth/password.ts). */
+export async function viewerSignInAction(_: FormState, form: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const d = parseForm(
+      z.object({
+        login: z.string().trim().min(1, "Enter your username.").max(60),
+        password: z.string().min(1).max(200),
+        next: z.string().optional(),
+      }),
+      form,
+    );
+    const user = await passwordSignIn(d.login, d.password, await clientIp());
+    await startSession(user.id);
+    redirect(safeNext(d.next) ?? "/admin");
   });
 }
 

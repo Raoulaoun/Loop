@@ -6,7 +6,7 @@ import { z } from "zod";
 import { attempt, parseForm, type FormState } from "@/lib/actions";
 import { adminStoreStatus, adminUpdateStore } from "@/lib/admin/stores";
 import { saveCategory, saveSettings } from "@/lib/admin/settings";
-import { addViewer, removeViewer } from "@/lib/admin/viewers";
+import { addViewer, createBotViewer, removeViewer, resetViewerPassword } from "@/lib/admin/viewers";
 import { adminForAction } from "@/lib/auth/guards";
 import { decideDispute } from "@/lib/disputes";
 import { AppError } from "@/lib/errors";
@@ -409,19 +409,28 @@ export async function viewerAction(_: FormState, form: FormData): Promise<FormSt
     const a = await admin();
     const d = parseForm(
       z.object({
-        op: z.enum(["add", "remove"]),
+        op: z.enum(["add", "bot", "reset", "remove"]),
         phone: z.string().optional(),
+        login: z.string().optional(),
         name: z.string().trim().max(80).optional(),
         userId: z.string().optional(),
       }),
       form,
     );
+    let message = "Viewer removed.";
     if (d.op === "add") {
       if (!d.phone)
         throw new AppError("INVALID_INPUT", undefined, { fields: { phone: "Enter a number." } });
       await addViewer(d.phone, d.name || null, a.id);
+      message = "Viewer added.";
+    } else if (d.op === "bot") {
+      const r = await createBotViewer(d.login ?? "", d.name || null, a.id);
+      message = `Bot viewer "${r.login}" made. Password, shown only now: ${r.password}`;
+    } else if (d.op === "reset" && d.userId) {
+      const r = await resetViewerPassword(d.userId, a.id);
+      message = `New password for "${r.login}", shown only now: ${r.password}`;
     } else if (d.userId) await removeViewer(d.userId, a.id);
     revalidatePath("/admin/settings");
-    return { status: "ok", message: d.op === "add" ? "Viewer added." : "Viewer removed." };
+    return { status: "ok", message };
   });
 }

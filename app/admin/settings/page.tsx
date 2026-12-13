@@ -52,28 +52,39 @@ export default async function SettingsPage() {
       <Card className="flex flex-col gap-4">
         <SectionTitle>Viewers (read-only admin)</SectionTitle>
         <p className="text-muted text-sm">
-          Viewers sign in at /signin with a WhatsApp code to their number, like everyone else. They
-          see the overview and store pages only: no forms, no member data, no exports. For the AI
-          bots, use the stats API key (BOT_STATS_KEY) instead.
+          Viewers see the overview and store pages only: no forms, no member data, no exports. A
+          person signs in at /signin with a WhatsApp code. A bot viewer has a username and password
+          and signs in at /signin/viewer; its password is shown once, when made or reset.
         </p>
         {viewers.length > 0 && (
           <ul className="divide-mint-line flex flex-col divide-y text-sm">
             {viewers.map((v) => (
               <li key={v.id} className="flex items-center justify-between gap-3 py-2.5">
                 <span>
-                  {v.name ?? "Viewer"} · {formatPhone(v.phone)}{" "}
+                  {v.name ?? "Viewer"} · {v.login ? `username ${v.login}` : formatPhone(v.phone)}{" "}
                   <span className="text-muted">
                     · {v.verifiedAt ? "signed in" : "hasn't signed in yet"} · added{" "}
                     {formatDate(v.createdAt)}
                   </span>
                 </span>
-                <ActionForm action={viewerAction}>
-                  <input type="hidden" name="op" value="remove" />
-                  <input type="hidden" name="userId" value={v.id} />
-                  <SubmitButton variant="secondary" size="sm">
-                    Remove
-                  </SubmitButton>
-                </ActionForm>
+                <span className="flex flex-wrap justify-end gap-2">
+                  {v.login && (
+                    <ActionForm action={viewerAction}>
+                      <input type="hidden" name="op" value="reset" />
+                      <input type="hidden" name="userId" value={v.id} />
+                      <SubmitButton variant="secondary" size="sm">
+                        New password
+                      </SubmitButton>
+                    </ActionForm>
+                  )}
+                  <ActionForm action={viewerAction}>
+                    <input type="hidden" name="op" value="remove" />
+                    <input type="hidden" name="userId" value={v.id} />
+                    <SubmitButton variant="secondary" size="sm">
+                      Remove
+                    </SubmitButton>
+                  </ActionForm>
+                </span>
               </li>
             ))}
           </ul>
@@ -90,6 +101,22 @@ export default async function SettingsPage() {
             <Input name="name" maxLength={80} placeholder="Stats bot" />
           </label>
           <SubmitButton variant="secondary">Add viewer</SubmitButton>
+        </ActionForm>
+        <ActionForm
+          action={viewerAction}
+          className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]"
+        >
+          <input type="hidden" name="op" value="bot" />
+          <label className="flex flex-col gap-1.5 text-[15px]">
+            Bot username
+            <Input name="login" maxLength={40} placeholder="stats-bot" autoCapitalize="none" />
+            <FieldError name="login" />
+          </label>
+          <label className="flex flex-col gap-1.5 text-[15px]">
+            Name (optional)
+            <Input name="name" maxLength={80} placeholder="Stats bot" />
+          </label>
+          <SubmitButton variant="secondary">Add bot viewer</SubmitButton>
         </ActionForm>
       </Card>
 

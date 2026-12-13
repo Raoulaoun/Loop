@@ -198,7 +198,8 @@ export const JOBS = {
     const e = await db.errorLog.deleteMany({
       where: { createdAt: { lt: new Date(now.getTime() - 30 * 86_400_000) } },
     });
-    return { verifications: v.count, sessions: s.count, errors: e.count };
+    const p = await db.passwordAttempt.deleteMany({ where: { createdAt: { lt: weekAgo } } });
+    return { verifications: v.count, sessions: s.count, errors: e.count, passwordTries: p.count };
   },
 
   /** Daily 02:00: the bots' CSVs (stats, members by source, stores) for the last 30 days. */

@@ -13,10 +13,11 @@
     "test": "vitest run --passWithNoTests",
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:deploy": "prisma migrate deploy",
+    "db:deploy": "prisma migrate deploy && tsx scripts/bot-viewer.ts",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "admin:grant": "tsx scripts/grant-admin.ts",
+    "viewer:hash": "tsx scripts/viewer-hash.ts",
     "job": "node scripts/call-job.mjs",
     "e2e": "playwright test"
   },

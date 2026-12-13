@@ -216,8 +216,17 @@ Sources: a link like `/join?src=ig_bio` (or any page with `?src=`, kept 30 days 
 tapped the button on `/join` (MemberSignup) and never became members.
 
 **Viewers** are a read-only admin role: overview, stores and store sign-ups, with no forms, no
-owner numbers and no exports. Add one in Admin → Settings → Viewers; they sign in at `/signin`
-with a WhatsApp code like everyone else (there are no passwords).
+owner numbers and no exports. Two kinds, both added in Admin → Settings → Viewers:
+
+- a person: their WhatsApp number; they sign in at `/signin` with a code;
+- a bot: a username; it signs in at `/signin/viewer` with a password, shown once when made or
+  reset (New password). Only the scrypt hash is kept. A password only ever works for an account
+  whose sole role is VIEWER; 10 wrong tries in an hour lock the username.
+
+To make the first bot viewer without opening the admin, run `npm run viewer:hash` on your machine,
+keep the password it prints, and set `BOT_VIEWER_LOGIN` and `BOT_VIEWER_PASSWORD_HASH` on Railway.
+The next deploy creates that account if it doesn't exist (it never changes an existing one); then
+remove both variables.
 
 ## Monitoring
 

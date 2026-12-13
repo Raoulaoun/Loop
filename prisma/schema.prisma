@@ -176,16 +176,20 @@ enum MessageStatus {
 // ─── Users and sign-in ────────────────────────────────────────────────────────
 
 model User {
-  id         String    @id @default(cuid())
-  phone      String    @unique // E.164
-  name       String?
-  email      String?
-  roles      Role[]
-  verifiedAt DateTime?
-  blockedAt  DateTime?
-  deletedAt  DateTime? // soft delete, then anonymise
-  demo       Boolean   @default(false) // demo account (lib/demo.ts): sees only demo stores
-  createdAt  DateTime  @default(now())
+  id           String    @id @default(cuid())
+  phone        String    @unique // E.164
+  name         String?
+  email        String?
+  roles        Role[]
+  verifiedAt   DateTime?
+  blockedAt    DateTime?
+  deletedAt    DateTime? // soft delete, then anonymise
+  demo         Boolean   @default(false) // demo account (lib/demo.ts): sees only demo stores
+  // Password sign-in, for viewer-only accounts such as the stats bot (lib/auth/password.ts).
+  // Such accounts have no WhatsApp number: phone holds "login:<login>" and can't get a code.
+  login        String?   @unique
+  passwordHash String? // scrypt; never the password itself
+  createdAt    DateTime  @default(now())
 
   member   Member?
   stores   StoreUser[]
@@ -216,6 +220,18 @@ model PhoneVerification {
   createdAt DateTime  @default(now())
 
   @@index([phone, createdAt])
+  @@index([ip, createdAt])
+}
+
+/// One password sign-in try (lib/auth/password.ts): 10 failures an hour lock the login.
+model PasswordAttempt {
+  id        String   @id @default(cuid())
+  login     String
+  ip        String?
+  ok        Boolean
+  createdAt DateTime @default(now())
+
+  @@index([login, createdAt])
   @@index([ip, createdAt])
 }
 
