@@ -20,7 +20,7 @@ import { ERROR_MESSAGES } from "@/lib/errors";
 import { runJob } from "@/lib/jobs";
 import { confirmTopup, requestTopup } from "@/lib/ledger/credit";
 import { joinLoop } from "@/lib/members/join";
-import { recordJoinStart } from "@/lib/members/source";
+import { startMemberSignup } from "@/lib/members/signup";
 import { getPending } from "@/lib/pending";
 import { transaction } from "@/lib/tx";
 import { resetFakeRequest, setCookie } from "../fake-headers";
@@ -86,8 +86,12 @@ async function someActivity() {
     const t = await requestTopup(tx, store.id, 5000, "WHISH");
     await confirmTopup(tx, t.id, admin.id);
   });
-  await recordJoinStart("+99996171111111", "ig_ad_r7b_cold");
-  const users = await db.user.findMany();
+  // Tapped "Get in" on /join but never entered the code: name and number are on the row.
+  await startMemberSignup({ name: "Nour Haddad", phone: "+99996171111111", src: "ig_ad_r7b_cold" });
+  const users = [
+    ...(await db.user.findMany()),
+    ...(await db.memberSignup.findMany()).map((x) => ({ ...x, email: null })),
+  ];
   const allMembers = await db.member.findMany();
   const claims = await db.claim.findMany();
   return { store, perk, members, users, allMembers, claims };
@@ -283,17 +287,23 @@ describe("GET /api/bot/stats: the numbers", () => {
 
   it("an unconfirmed sign-up stops counting as unverified once that number joins", async () => {
     const m = await makeMember();
-    await recordJoinStart(m.user.phone, "ig_bio");
-    await recordJoinStart("+99996172222222", "ig_bio");
-    await recordJoinStart("+99996172222222", "ig_bio"); // asked twice: one number
+    // An old, never-confirmed row for someone who is a member now doesn't count.
+    await db.memberSignup.create({
+      data: { name: "x", phone: m.user.phone, src: "ig_bio", createdAt: new Date() },
+    });
+    await startMemberSignup({ name: "Rami", phone: "+99996172222222", src: "ig_bio" });
+    await db.memberSignup.create({
+      data: { name: "Rami", phone: "+99996172222222", src: "ig_bio" }, // asked again: one number
+    });
     let s = await (await statsRoute.GET(get("/api/bot/stats"))).json();
-    expect(s.members.unverified).toBe(2);
+    expect(s.members.unverified).toBe(1);
+    expect(s.funnel.signups_started).toBe(2);
     const u = await db.user.create({
       data: { phone: "+99996172222222", roles: [], verifiedAt: new Date() },
     });
     await joinLoop({ userId: u.id, name: "Rami", alerts: false, consent: true, src: "ig_bio" });
     s = await (await statsRoute.GET(get("/api/bot/stats"))).json();
-    expect(s.members.unverified).toBe(1);
+    expect(s.members.unverified).toBe(0);
   });
 });
 
@@ -331,38 +341,38 @@ describe("nightly CSV export", () => {
 describe("sign-up source (src)", () => {
   it("/join?src=… rides in the hidden field, is saved on the member; no src → unknown", async () => {
     const page = readFileSync("app/join/page.tsx", "utf8");
-    expect(page).toContain('<input type="hidden" name="src" value={src} />');
+    expect(page).toContain("src: src ?? undefined }}");
+    expect(readFileSync("components/join.tsx", "utf8")).toContain(
+      '<input key={k} type="hidden" name={k} value={v} />',
+    );
 
     const number = phone();
     resetFakeRequest();
     const to = await redirected(
-      joinAction(IDLE, form({ name: "Lina", phone: number, consent: "on", src: "IG_Bio" })),
+      joinAction(IDLE, form({ name: "Lina", phone: number, src: "IG_Bio" })),
     );
     expect(to).toBe("/join/verify");
-    const start = await db.joinStart.findFirstOrThrow();
-    expect([start.src, start.verifiedAt]).toEqual(["ig_bio", null]);
-    expect(start.phoneHash).not.toContain(number.slice(1));
+    const start = await db.memberSignup.findFirstOrThrow();
+    expect([start.phone, start.src, start.verifiedAt]).toEqual([number, "ig_bio", null]);
     const pending = await getPending();
     await redirected(verifyAction(IDLE, form({ code: pending!.devCode! })));
     const member = await db.member.findFirstOrThrow({ include: { user: true } });
     expect([member.user.phone, member.src]).toEqual([number, "ig_bio"]);
-    expect((await db.joinStart.findFirstOrThrow()).verifiedAt).not.toBeNull();
+    expect((await db.memberSignup.findFirstOrThrow()).verifiedAt).not.toBeNull();
   });
 
   it("falls back to the landing page's src cookie, then to unknown; junk is ignored", async () => {
     const u1 = await db.user.create({ data: { phone: phone(), verifiedAt: new Date() } });
     await signInAs(u1.id);
     setCookie("loop_src", "tiktok_dec");
-    await redirected(joinAction(IDLE, form({ name: "A", consent: "on" })));
+    await redirected(joinAction(IDLE, form({ name: "A" })));
     expect((await db.member.findUniqueOrThrow({ where: { userId: u1.id } })).src).toBe(
       "tiktok_dec",
     );
 
     const u2 = await db.user.create({ data: { phone: phone(), verifiedAt: new Date() } });
     await signInAs(u2.id);
-    await redirected(
-      joinAction(IDLE, form({ name: "B", consent: "on", src: "<script>alert(1)</script>" })),
-    );
+    await redirected(joinAction(IDLE, form({ name: "B", src: "<script>alert(1)</script>" })));
     expect((await db.member.findUniqueOrThrow({ where: { userId: u2.id } })).src).toBe("unknown");
   });
 

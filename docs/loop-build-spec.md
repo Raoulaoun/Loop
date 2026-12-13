@@ -8,7 +8,7 @@ Phase 1 is one web app with four areas (member site, store panel, partner area, 
 
 **In Phase 1**
 
-- Member sign-up with WhatsApp verification, optional invite code, consent logging.
+- Member sign-up on one screen (name and WhatsApp number), saved as unverified on tap and marked verified when the WhatsApp code is confirmed; `?src=` saved with it; invite code only through `?invite=` or `?ref=` links; consent logging (continuing is the agreement; WhatsApp alerts asked as a yes/no right after joining); Meta pixel Lead on tap and CompleteRegistration on verification.
 - Public perks list and store pages; claiming perks; one-time codes; My Loop card and codes; member invite code.
 - Store sign-up, setup checklist, review, store page editor, perks, code validation, leads with flagging, balance with top-up requests, budget cap.
 - Lead charging from a prepaid ledger, 7-day pending window, disputes, automatic perk pausing.

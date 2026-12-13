@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { UNKNOWN_SRC } from "@/lib/members/source";
 import { SETUP_INCLUDE, stepsFor } from "@/lib/stores/setup";
 import { LOOP_TZ, beirutDayKey, beirutDayStart } from "@/lib/time";
 
@@ -100,9 +101,11 @@ export async function getBotStats(q: StatsQuery, now = new Date()) {
         where: { joinedAt: inRange, user: { demo: false } },
         select: { joinedAt: true, src: true, sourceType: true },
       }),
-      db.joinStart.findMany({
+      // Taps on /join (lib/members/signup.ts). The number is read only to count each person
+      // once; it is never returned.
+      db.memberSignup.findMany({
         where: { createdAt: inRange },
-        select: { phoneHash: true, src: true, verifiedAt: true, createdAt: true },
+        select: { phone: true, src: true, verifiedAt: true, createdAt: true },
         orderBy: { createdAt: "asc" },
       }),
       db.joinVisit.findMany({
@@ -130,14 +133,28 @@ export async function getBotStats(q: StatsQuery, now = new Date()) {
       }),
     ]);
 
-  // Started but never confirmed: one per number (its first start in the range), not yet a member.
+  // Started but never confirmed: one per number (its first sign-up in the range), and only while
+  // that number is not a member (an older row stays unverified when a later one was confirmed).
+  const pendingPhones = [...new Set(starts.filter((s) => !s.verifiedAt).map((s) => s.phone))];
+  const nowMembers = new Set(
+    pendingPhones.length
+      ? (
+          await db.user.findMany({
+            where: { phone: { in: pendingPhones }, member: { isNot: null } },
+            select: { phone: true },
+          })
+        ).map((u) => u.phone)
+      : [],
+  );
   const seen = new Set<string>();
-  const unverified = starts.filter((s) => {
-    if (s.verifiedAt || seen.has(s.phoneHash)) return false;
-    seen.add(s.phoneHash);
-    return true;
-  });
-  const startedNumbers = new Set(starts.map((s) => s.phoneHash)).size;
+  const unverified = starts
+    .filter((s) => {
+      if (s.verifiedAt || nowMembers.has(s.phone) || seen.has(s.phone)) return false;
+      seen.add(s.phone);
+      return true;
+    })
+    .map((s) => ({ src: s.src ?? UNKNOWN_SRC, createdAt: s.createdAt }));
+  const startedNumbers = new Set(starts.map((s) => s.phone)).size;
 
   // ─── members ───
   const mPer = perPeriod(() => ({
@@ -290,8 +307,8 @@ export async function getBotStats(q: StatsQuery, now = new Date()) {
       first_claim: firstClaims,
       notes:
         "link_visitors: unique devices that opened a tracked link (/r, /go, shop links). " +
-        "join_page_visitors: unique devices that opened /join. signups_started: numbers sent a " +
-        "code from /join. verified: new members. first_claim: members whose first claim fell in " +
+        "join_page_visitors: unique devices that opened /join. signups_started: numbers that " +
+        "tapped the button on /join. verified: new members. first_claim: members whose first claim fell in " +
         "the range. Visits to other pages are not tracked.",
     },
   };

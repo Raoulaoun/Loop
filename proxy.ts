@@ -37,7 +37,7 @@ export function proxy(request: NextRequest) {
     });
   }
   const src = url.searchParams.get("src")?.trim().toLowerCase();
-  if (src && /^[a-z0-9][a-z0-9_.-]{0,59}$/.test(src)) {
+  if (src && /^[\w.-]{1,40}$/.test(src)) {
     res.cookies.set("loop_src", src, {
       maxAge: THIRTY_DAYS,
       httpOnly: true,

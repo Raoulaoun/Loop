@@ -15,9 +15,11 @@ const STORE = `E2E Shop ${stamp}`;
 const STORE_PHONE = `+9995${stamp}`;
 const MEMBER_PHONE = `+9996${stamp}`;
 
-async function enterCode(page: Page) {
+async function enterCode(page: Page, opts: { sendsItself?: boolean } = {}) {
   const code = (await page.locator("strong.tracking-widest").textContent())!.trim();
   await page.fill("#code", code);
+  // The member code screen sends itself once all six digits are in.
+  if (opts.sendsItself) return;
   await page
     .locator("form", { has: page.locator("#code") })
     .locator("button[type=submit]")
@@ -134,10 +136,9 @@ test("launch run-through", async ({ browser }) => {
   await member.waitForURL("**/join?next=**");
   await member.fill("#name", "Lea Run");
   await member.fill("#phone", MEMBER_PHONE);
-  await member.check("input[name=consent]");
-  await member.click('button:has-text("Send my code")');
+  await member.click('button:has-text("Get in and explore perks")');
   await member.waitForURL("**/join/verify");
-  await enterCode(member);
+  await enterCode(member, { sendsItself: true });
   await member.waitForURL(`**${storeHref}`);
   await member.locator("input[name=optIn]").first().check();
   await member.locator('button:has-text("Claim")').first().click();

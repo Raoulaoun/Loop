@@ -4,7 +4,6 @@ import { settingDefaults } from "@/lib/settings";
 
 export const TABLES = [
   "BotExport",
-  "JoinStart",
   "JoinVisit",
   "LinkClick",
   "ApiKey",
@@ -30,6 +29,7 @@ export const TABLES = [
   "Partner",
   "Session",
   "PhoneVerification",
+  "MemberSignup",
   "User",
   "Setting",
 ];

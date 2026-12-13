@@ -15,17 +15,6 @@ CREATE TABLE "JoinVisit" (
 );
 
 -- CreateTable
-CREATE TABLE "JoinStart" (
-    "id" TEXT NOT NULL,
-    "phoneHash" TEXT NOT NULL,
-    "src" TEXT NOT NULL,
-    "verifiedAt" TIMESTAMP(3),
-    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT "JoinStart_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
 CREATE TABLE "BotExport" (
     "id" TEXT NOT NULL,
     "file" TEXT NOT NULL,
@@ -42,10 +31,16 @@ CREATE INDEX "JoinVisit_createdAt_idx" ON "JoinVisit"("createdAt");
 CREATE INDEX "JoinVisit_visitorId_createdAt_idx" ON "JoinVisit"("visitorId", "createdAt");
 
 -- CreateIndex
-CREATE INDEX "JoinStart_createdAt_idx" ON "JoinStart"("createdAt");
-
--- CreateIndex
-CREATE INDEX "JoinStart_phoneHash_idx" ON "JoinStart"("phoneHash");
-
--- CreateIndex
 CREATE INDEX "BotExport_file_createdAt_idx" ON "BotExport"("file", "createdAt");
+
+-- Backfill: members who joined through /join since sign-ups were saved get that sign-up's src.
+-- Everyone else keeps the default, "unknown".
+UPDATE "Member" m
+SET "src" = s."src"
+FROM (
+  SELECT DISTINCT ON ("userId") "userId", "src"
+  FROM "MemberSignup"
+  WHERE "verifiedAt" IS NOT NULL AND "userId" IS NOT NULL AND "src" IS NOT NULL
+  ORDER BY "userId", "verifiedAt" DESC
+) s
+WHERE s."userId" = m."userId";

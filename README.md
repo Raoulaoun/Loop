@@ -212,8 +212,8 @@ accepts it, those routes only read, and each key gets 60 requests an hour.
   (job `bot-export`, 02:00 Beirut, last 30 full days), kept 14 days in the database.
 
 Sources: a link like `/join?src=ig_bio` (or any page with `?src=`, kept 30 days in a cookie) saves
-`ig_bio` on the member; no tag is `unknown`. "Unverified" counts numbers sent a code from `/join`
-that never became members; only an HMAC of the number is kept for that.
+`ig_bio` on the sign-up row and the member; no tag is `unknown`. "Unverified" counts numbers that
+tapped the button on `/join` (MemberSignup) and never became members.
 
 **Viewers** are a read-only admin role: overview, stores and store sign-ups, with no forms, no
 owner numbers and no exports. Add one in Admin → Settings → Viewers; they sign in at `/signin`

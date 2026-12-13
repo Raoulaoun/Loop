@@ -9,7 +9,14 @@ import { cx } from "./ui";
  * Six boxes for the WhatsApp code (board 3). One real input (id="code") sits over the
  * boxes, so paste, autofill and screen readers work as with a normal field.
  */
-export function OtpInput({ length = 6 }: { length?: number }) {
+export function OtpInput({
+  length = 6,
+  autoSubmit,
+}: {
+  length?: number;
+  /** Send the form as soon as all digits are in (typed, pasted or filled from the SMS bar). */
+  autoSubmit?: boolean;
+}) {
   const [value, setValue] = useState("");
   const [focused, setFocused] = useState(true);
   return (
@@ -40,7 +47,15 @@ export function OtpInput({ length = 6 }: { length?: number }) {
         autoFocus
         required
         value={value}
-        onChange={(e) => setValue(e.target.value.replace(/\D/g, "").slice(0, length))}
+        onChange={(e) => {
+          const next = e.target.value.replace(/\D/g, "").slice(0, length);
+          setValue(next);
+          if (autoSubmit && next.length === length && next !== value) {
+            const form = e.target.form;
+            // After React commits the value, so the form sends all digits.
+            setTimeout(() => form?.requestSubmit(), 0);
+          }
+        }}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         className="absolute inset-0 h-full w-full cursor-text opacity-0"

@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Rubik } from "next/font/google";
 import { DemoBar } from "@/components/demo";
+import { JoinedWelcome } from "@/components/join";
+import { MetaPixel } from "@/components/meta-pixel";
 import "./globals.css";
 
 // Every page renders per request (Cache Components is off; see next.config.ts).
@@ -27,6 +29,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col font-sans">
         <DemoBar />
         {children}
+        <JoinedWelcome />
+        {process.env.META_PIXEL_ID && <MetaPixel id={process.env.META_PIXEL_ID} />}
       </body>
     </html>
   );

@@ -74,6 +74,62 @@ export function AuthShell({
   );
 }
 
+/**
+ * Member sign-up (/join and /join/verify): one centred card on a light background with the
+ * logo on top, sized so the main button shows without scrolling on a 375px-wide phone.
+ */
+export function JoinShell({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
+  return (
+    <div className="flex min-h-dvh flex-1 flex-col items-center bg-[#EEF7F3] px-3 pt-2 pb-6 sm:justify-center sm:px-4 sm:py-10">
+      <main className="w-full max-w-[440px] rounded-[28px] bg-white px-5 pt-4 pb-6 shadow-[0_10px_40px_rgba(16,35,31,0.10),0_1px_3px_rgba(16,35,31,0.06)] sm:px-8 sm:pt-7 sm:pb-8">
+        <Link href="/" aria-label="Loop home" className="mx-auto block w-fit">
+          <Logo className="h-8 w-auto" />
+        </Link>
+        {children}
+      </main>
+      {footer && <footer className="text-ink mt-5 text-center text-[16px]">{footer}</footer>}
+    </div>
+  );
+}
+
+/** /join/verify: the 6-digit code, sent automatically once it's all in. */
+export function JoinVerifyStep({ pending }: { pending: Pending }) {
+  return (
+    <>
+      <h1 className="mt-5 text-center text-[24px] leading-tight font-medium">
+        Enter the code we sent to your WhatsApp
+      </h1>
+      <p className="text-ink/80 mt-2 text-center text-[16px]">
+        Sent to <span className="text-ink font-medium">{formatPhone(pending.phone)}</span>
+      </p>
+      {pending.devCode && (
+        <Notice tone="warn" className="mt-4 text-[15px]">
+          Test mode: no WhatsApp message was sent. Your code is{" "}
+          <strong className="tracking-widest">{pending.devCode}</strong>.
+        </Notice>
+      )}
+      <ActionForm action={verifyAction} className="mt-6 flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <OtpInput autoSubmit />
+          <FieldError name="code" />
+        </div>
+        <SubmitButton full size="lg" pendingText="Checking…" className="text-[17px]">
+          Confirm
+        </SubmitButton>
+        <div className="text-ink flex items-center justify-between gap-3 text-[16px]">
+          <ResendButton action={resendAction} />
+          <Link
+            href="/join?change=1"
+            className="text-emerald shrink-0 font-medium underline underline-offset-4"
+          >
+            Change number
+          </Link>
+        </div>
+      </ActionForm>
+    </>
+  );
+}
+
 /** "Step 1 of 2" above an auth title. */
 export function StepLabel({ children }: { children: ReactNode }) {
   return <p className="text-emerald text-[15px]">{children}</p>;
