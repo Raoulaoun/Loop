@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { safeEqual } from "@/lib/auth/secret";
+import { rateWindow } from "@/lib/rate-window";
 
 // The stats bots' key: BOT_STATS_KEY, sent as "Authorization: Bearer <key>". Only /api/bot/*
 // checks it, and those routes only read. The key itself is never logged or stored; the rate
@@ -9,26 +10,10 @@ export const BOT_RATE_LIMIT = 60;
 export const BOT_RATE_WINDOW_MS = 60 * 60_000;
 const MIN_KEY_LENGTH = 24;
 
-// One Railway instance serves the app, so an in-memory window is enough (it starts over on a
-// deploy). Requests that fail the key check don't count against it.
-const hits = new Map<string, number[]>();
+const limiter = rateWindow(BOT_RATE_LIMIT, BOT_RATE_WINDOW_MS);
 
 export function resetBotRateLimit() {
-  hits.clear();
-}
-
-function rateLimit(id: string, now: number) {
-  const recent = (hits.get(id) ?? []).filter((t) => t > now - BOT_RATE_WINDOW_MS);
-  if (recent.length >= BOT_RATE_LIMIT) {
-    hits.set(id, recent);
-    return {
-      ok: false as const,
-      retryAfter: Math.ceil((recent[0] + BOT_RATE_WINDOW_MS - now) / 1000),
-    };
-  }
-  recent.push(now);
-  hits.set(id, recent);
-  return { ok: true as const, remaining: BOT_RATE_LIMIT - recent.length };
+  limiter.reset();
 }
 
 const json = (body: unknown, status: number, headers: Record<string, string> = {}) =>
@@ -50,7 +35,7 @@ export function checkBotKey(
       response: json({ code: "UNAUTHORIZED" }, 401, { "WWW-Authenticate": "Bearer" }),
     };
   const id = createHash("sha256").update(given).digest("hex");
-  const r = rateLimit(id, now);
+  const r = limiter.hit(id, now);
   if (!r.ok)
     return {
       ok: false,

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { attempt, parseForm, type FormState } from "@/lib/actions";
 import { adminStoreStatus, adminUpdateStore } from "@/lib/admin/stores";
+import { publishAgentStore } from "@/lib/agents/stores";
 import { saveCategory, saveSettings } from "@/lib/admin/settings";
 import { addViewer, createBotViewer, removeViewer, resetViewerPassword } from "@/lib/admin/viewers";
 import { adminForAction } from "@/lib/auth/guards";
@@ -328,6 +329,22 @@ export async function deleteMemberAction(_: FormState, form: FormData): Promise<
   });
 }
 
+// ─── Agent-made stores ───────────────────────────────────────────────────────
+
+/** Publish a store an agent made from its DM (lib/agents/stores.ts). */
+export async function publishAgentStoreAction(_: FormState, form: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const a = await admin();
+    const storeId = String(form.get("storeId") ?? "");
+    await publishAgentStore(storeId, a.id, {
+      numberConfirmed: form.get("numberConfirmed") === "on",
+      foundingCredit: form.get("foundingCredit") === "on",
+    });
+    revalidatePath(`/admin/stores/${storeId}`);
+    return { status: "ok", message: "Published. The store is live." };
+  });
+}
+
 // ─── Settings ────────────────────────────────────────────────────────────────
 
 export async function settingsAction(_: FormState, form: FormData): Promise<FormState> {
@@ -355,6 +372,10 @@ export async function settingsAction(_: FormState, form: FormData): Promise<Form
       pendingDays: n("pendingDays"),
       creditExpiryMonths: n("creditExpiryMonths"),
       maxLivePerksPerStore: n("maxLivePerksPerStore"),
+      storeQualifications: String(form.get("storeQualifications") ?? "")
+        .split("\n")
+        .map((l) => l.trim())
+        .filter(Boolean),
       paymentDetails: {
         WHISH: String(form.get("payWHISH") ?? ""),
         OMT: String(form.get("payOMT") ?? ""),

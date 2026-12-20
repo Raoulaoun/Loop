@@ -48,6 +48,7 @@ export default async function AdminOverview() {
     { href: "/admin/payments", label: "Payments to confirm", n: q.payments },
     { href: "/admin/flags", label: "Open flags", n: q.flags },
     { href: "/admin/partners", label: "Partner applications", n: q.applications },
+    { href: "/admin/signups", label: "Stores from agents to publish", n: q.agentDrafts },
   ];
 
   return (
@@ -58,7 +59,7 @@ export default async function AdminOverview() {
       />
       {!viewer && <DemoAdminCard />}
       {!viewer && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {queues.map((x) => (
             <Link
               key={x.href}

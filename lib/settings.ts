@@ -34,6 +34,8 @@ export const settingSchemas = {
   creditExpiryMonths: z.number().int().positive(),
   // A store can have at most this many LIVE perks.
   maxLivePerksPerStore: z.number().int().positive(),
+  // What agents check a store against before confirming it (/api/agent/stores). One line each.
+  storeQualifications: z.array(z.string().trim().min(1).max(200)).min(1).max(30),
   // Where stores send money, per payment method (shown on the Balance page).
   paymentDetails: z.object({
     WHISH: z.string(),
@@ -63,6 +65,16 @@ export const settingDefaults: { [K in SettingKey]: SettingValue<K> } = {
   pendingDays: 7,
   creditExpiryMonths: 12,
   maxLivePerksPerStore: 3,
+  storeQualifications: [
+    "A real, active business that sells to customers in Lebanon",
+    "Its Instagram or website shows recent posts and real products",
+    "No replica, counterfeit, 'first copy', 'mirror' or 'AAA quality' wording anywhere",
+    "The offer matches the Standard store offer: a real discount or free item for Loop members only",
+    "The offer text is clear: what members get, any minimum spend, where it works",
+    "The logo is clear and is the store's own",
+    "The category fits what the store sells",
+    "The store agreed to be listed, with the date it agreed",
+  ],
   paymentDetails: {
     WHISH: "Send to Loop's Whish number. Ask us on WhatsApp for it.",
     OMT: "Send by OMT to Loop. Ask us on WhatsApp for the name.",

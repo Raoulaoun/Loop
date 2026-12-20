@@ -105,6 +105,24 @@ export async function updateBusiness(
   });
 }
 
+/**
+ * Move a SETTING_UP store with a complete checklist into review: page, photos and perks go to
+ * the admin queue together. Returns the STORE review item. Callers check the status and steps.
+ */
+export async function submitStoreTx(tx: Tx, storeId: string) {
+  await tx.store.update({ where: { id: storeId }, data: { status: "IN_REVIEW" } });
+  await tx.perk.updateMany({
+    where: { storeId, status: "DRAFT" },
+    data: { status: "IN_REVIEW" },
+  });
+  await tx.storeProfile.update({ where: { storeId }, data: { reviewStatus: "WAITING" } });
+  await tx.storePhoto.updateMany({
+    where: { storeId, reviewStatus: "DRAFT" },
+    data: { reviewStatus: "WAITING" },
+  });
+  return openReview(tx, "STORE", storeId);
+}
+
 /** Submit the whole store for review: page, photos and perks go to the admin queue together. */
 export async function submitStore(storeId: string, userId: string) {
   return transaction(async (tx) => {
@@ -114,17 +132,7 @@ export async function submitStore(storeId: string, userId: string) {
       throw new AppError("INVALID_INPUT", "This store has already been submitted.");
     const steps = await setupSteps(tx, storeId);
     if (steps.some((s) => !s.done)) throw new AppError("SETUP_INCOMPLETE");
-    await tx.store.update({ where: { id: storeId }, data: { status: "IN_REVIEW" } });
-    await tx.perk.updateMany({
-      where: { storeId, status: "DRAFT" },
-      data: { status: "IN_REVIEW" },
-    });
-    await tx.storeProfile.update({ where: { storeId }, data: { reviewStatus: "WAITING" } });
-    await tx.storePhoto.updateMany({
-      where: { storeId, reviewStatus: "DRAFT" },
-      data: { reviewStatus: "WAITING" },
-    });
-    await openReview(tx, "STORE", storeId);
+    await submitStoreTx(tx, storeId);
     await tx.auditLog.create({
       data: { actorId: userId, action: "store.submit", target: `store:${storeId}` },
     });

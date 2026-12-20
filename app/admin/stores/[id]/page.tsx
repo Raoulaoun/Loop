@@ -20,6 +20,7 @@ import {
   Textarea,
 } from "@/components/ui";
 import { db } from "@/lib/db";
+import { AgentCard } from "./agent-card";
 import { getStoreMoney } from "@/lib/ledger";
 import { usd } from "@/lib/money";
 import { perkTitle } from "@/lib/perks/format";
@@ -105,6 +106,7 @@ export default async function AdminStorePage({ params }: PageProps<"/admin/store
           ) : undefined
         }
       />
+      <AgentCard storeId={store.id} viewer={viewer} />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat
           dark

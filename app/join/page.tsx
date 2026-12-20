@@ -29,9 +29,14 @@ export default async function JoinPage({ searchParams }: PageProps<"/join">) {
   const user = await getCurrentUser();
   if (user?.member) redirect(next ?? "/perks");
 
-  const invite = one(sp.invite)?.trim().slice(0, 20) || back?.join?.invite;
+  // A promoter's or friend's code: ?invite=, else ?ref= (promoter links), else the code kept
+  // from /r/<code> (loop_ref). At sign-up the kept link code still wins (rule 11).
   const { linkCode } = await attributionCookies();
-  const invitedBy = await describeCode(linkCode ?? invite ?? null);
+  const refParam = one(sp.ref)?.trim();
+  const ref = refParam && /^[A-Za-z0-9]{3,20}$/.test(refParam) ? refParam.toUpperCase() : null;
+  const invite =
+    one(sp.invite)?.trim().slice(0, 20) || back?.join?.invite || ref || linkCode || undefined;
+  const invitedBy = await describeCode(ref ?? linkCode ?? invite ?? null);
   // A store's own sign-up link: /join?shop=<slug>.
   const shopSlug = one(sp.shop) ?? back?.join?.shop;
   const shopRow = shopSlug

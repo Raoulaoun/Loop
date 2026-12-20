@@ -275,6 +275,22 @@ export default async function SettingsPage() {
           </Row>
         </Card>
 
+        <Card className="flex flex-col gap-2">
+          <SectionTitle>Store qualifications for agents</SectionTitle>
+          <p className="text-muted text-sm">
+            What agents check a store against before they mark it qualified (one per line). A
+            qualified store still waits for you to publish it.
+          </p>
+          <Textarea
+            name="storeQualifications"
+            aria-label="Store qualifications, one per line"
+            defaultValue={s.storeQualifications.join("\n")}
+            rows={8}
+            maxLength={6000}
+          />
+          <FieldError name="storeQualifications" />
+        </Card>
+
         <Card>
           <SectionTitle className="mb-2">Payment details shown to stores</SectionTitle>
           {(Object.keys(PAYMENT_METHODS) as (keyof typeof PAYMENT_METHODS)[]).map((m) => (

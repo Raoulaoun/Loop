@@ -47,7 +47,8 @@ export const PERK_EXPLAINER =
 /** Unverified sign-ups per IP and hour (the same limit as WhatsApp codes). */
 const MAX_SIGNUPS_PER_IP_PER_HOUR = 10;
 
-async function freeSlug(tx: Tx, name: string, exceptId?: string) {
+/** A slug from the name that no other store has ("chic-lux", then "chic-lux-2"…). */
+export async function freeSlug(tx: Tx, name: string, exceptId?: string) {
   const base = slugify(name) || "store";
   let slug = base;
   for (let i = 2; ; i++) {
@@ -110,6 +111,10 @@ export async function startStoreSignup(
         where: { signupPhone: phone, status: "UNVERIFIED" },
         orderBy: { createdAt: "desc" },
       }));
+    // A store an agent made from the store's DM (lib/agents/stores.ts), waiting for its owner:
+    // signing up with that number keeps what the agent entered and only records the terms.
+    if (existing && (await tx.agentIntake.findUnique({ where: { storeId: existing.id } })))
+      return tx.store.update({ where: { id: existing.id }, data: { termsAcceptedAt: now } });
     const data = {
       name,
       categoryId: category.id,
@@ -223,6 +228,8 @@ export async function listSignups(status?: SignupStatus) {
       verifiedAt: true,
       liveAt: true,
       src: true,
+      intake: { select: { agent: true, dmSource: true } },
+      agentReviews: { select: { result: true }, orderBy: { createdAt: "desc" }, take: 1 },
       category: { select: { name: true } },
       photos: { where: { kind: "LOGO", reviewStatus: { not: "REJECTED" } }, select: { id: true } },
       users: {
@@ -246,5 +253,7 @@ export async function listSignups(status?: SignupStatus) {
     verifiedAt: s.verifiedAt,
     liveAt: s.liveAt,
     src: s.src,
+    agent: s.intake ? { name: s.intake.agent, dmSource: s.intake.dmSource } : null,
+    agentReview: (s.agentReviews[0]?.result ?? null) as "qualified" | "not_qualified" | null,
   }));
 }

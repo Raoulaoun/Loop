@@ -58,6 +58,11 @@ export const ERROR_MESSAGES = {
   MEMBER_NOT_FOUND: "Member not found.",
   NOT_FOUND: "Not found.",
   STORE_NOT_LIVE: "This store isn't live.",
+  // agents (/api/agent)
+  CONSENT_MISSING: "Loop only lists stores that agreed to be listed.",
+  STORE_NOT_PENDING: "This store isn't waiting for review.",
+  PROMOTER_APPLIED: "This promoter applied on /earn. Raoul approves it in Admin → Partners.",
+  IMAGE_INVALID: "Use a JPG, PNG or WebP image up to 5 MB, by https link or base64.",
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_MESSAGES;

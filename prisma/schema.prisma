@@ -314,32 +314,33 @@ model Category {
 }
 
 model Store {
-  id              String         @id @default(cuid())
-  slug            String         @unique
-  name            String
-  categoryId      String
-  category        Category       @relation(fields: [categoryId], references: [id])
-  sellType        SellType? // set in the panel checklist; required before review
-  status          StoreStatus    @default(SETTING_UP)
-  signupPhone     String? // number given at sign-up (E.164), kept for the admin sign-ups list
-  verifiedAt      DateTime? // WhatsApp code confirmed; the owner is linked from here
-  termsAcceptedAt DateTime? // "By creating your store you agree to the partner terms"
-  pauseReason     PauseReason? // rule 6; set only while PAUSED
-  leadPriceCents  Int // copied from category, editable by admin
-  monthlyCapCents Int?
-  alertsOn        Boolean        @default(true)
-  registrationNo  String?
-  foundingPending Boolean        @default(false) // founding credit approved during Christmas, granted after it (lib/christmas.ts)
-  demo            Boolean        @default(false) // demo store (lib/demo.ts): hidden from real members
-  receiptsBy      ReceiptChannel @default(WHATSAPP) // where top-up receipts go
-  invoiceEmail    String? // required when receiptsBy is EMAIL
-  introducerId    String? // Partner of type STORE_INTRODUCER
-  introducerCode  String? // code typed at store sign-up, kept even if it matched nobody
-  src             String         @default("unknown") // ?src= when the store signed up (lib/members/source.ts)
-  introducer      Partner?       @relation("IntroducedStores", fields: [introducerId], references: [id])
-  internalNotes   String?
-  liveAt          DateTime?
-  createdAt       DateTime       @default(now())
+  id               String         @id @default(cuid())
+  slug             String         @unique
+  name             String
+  categoryId       String
+  category         Category       @relation(fields: [categoryId], references: [id])
+  sellType         SellType? // set in the panel checklist; required before review
+  status           StoreStatus    @default(SETTING_UP)
+  signupPhone      String? // number given at sign-up (E.164), kept for the admin sign-ups list
+  verifiedAt       DateTime? // WhatsApp code confirmed; the owner is linked from here
+  termsAcceptedAt  DateTime? // "By creating your store you agree to the partner terms"
+  pauseReason      PauseReason? // rule 6; set only while PAUSED
+  leadPriceCents   Int // copied from category, editable by admin
+  monthlyCapCents  Int?
+  alertsOn         Boolean        @default(true)
+  registrationNo   String?
+  foundingPending  Boolean        @default(false) // founding credit approved during Christmas, granted after it (lib/christmas.ts)
+  demo             Boolean        @default(false) // demo store (lib/demo.ts): hidden from real members
+  receiptsBy       ReceiptChannel @default(WHATSAPP) // where top-up receipts go
+  invoiceEmail     String? // required when receiptsBy is EMAIL
+  introducerId     String? // Partner of type STORE_INTRODUCER
+  introducerCode   String? // code typed at store sign-up, kept even if it matched nobody
+  src              String         @default("unknown") // ?src= when the store signed up (lib/members/source.ts)
+  introducer       Partner?       @relation("IntroducedStores", fields: [introducerId], references: [id])
+  internalNotes    String?
+  ownerConfirmedBy String? // "code" (owner typed the WhatsApp code) or "admin:<userId>" (Raoul confirmed the number at publish)
+  liveAt           DateTime?
+  createdAt        DateTime       @default(now())
 
   users          StoreUser[]
   profile        StoreProfile?
@@ -351,6 +352,8 @@ model Store {
   topups         TopupRequest[]
   consents       Consent[]
   invitedMembers Member[]       @relation("StoreInvites")
+  intake         AgentIntake?
+  agentReviews   AgentReview[]
 
   @@index([status])
   @@index([introducerId])
@@ -537,6 +540,8 @@ model Partner {
   months      Int           @default(12)
   status      PartnerStatus @default(APPLIED)
   payoutInfo  String?
+  instagram   String?       @unique // lower-case handle without @ (promoters made by agents)
+  createdBy   String? // "agent:<key name>" or "admin:<userId>"; null when applied on /earn
   createdAt   DateTime      @default(now())
 
   earnings         PartnerEarning[]
@@ -613,6 +618,7 @@ model ApiKey {
   name        String
   prefix      String // first characters, to recognise it in the list
   hash        String    @unique
+  scope       String    @default("links") // links: /api/v1 · agent: /api/agent (stores, promoters)
   createdById String
   lastUsedAt  DateTime?
   revokedAt   DateTime?
@@ -678,4 +684,50 @@ model ErrorLog {
   createdAt DateTime @default(now())
 
   @@index([createdAt])
+}
+
+// ─── Agents (lib/agents) ──────────────────────────────────────────────────────
+
+/// A store an agent created from the pack the store sent in its DM. Not live until Raoul publishes it.
+model AgentIntake {
+  storeId   String   @id
+  store     Store    @relation(fields: [storeId], references: [id])
+  apiKeyId  String
+  agent     String // the key's name, e.g. "Store onboarding bot"
+  dmSource  String // where the pack came from, e.g. "instagram_dm:@pariciel"
+  offerText String // the offer as the store wrote it
+  orderNote String? // how customers order
+  consentAt DateTime // when the store agreed to be listed
+  createdAt DateTime @default(now())
+}
+
+/// An agent's check of a store against the qualification checklist (Settings). Never publishes.
+model AgentReview {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id])
+  apiKeyId  String
+  agent     String
+  result    String // qualified | not_qualified
+  checklist Json // [{ item, passed, note? }] as the agent checked it
+  reason    String
+  createdAt DateTime @default(now())
+
+  @@index([storeId, createdAt])
+}
+
+/// Every call to /api/agent with a valid key: who, what, and the outcome. No request bodies.
+model AgentCall {
+  id        String   @id @default(cuid())
+  apiKeyId  String
+  agent     String
+  method    String
+  path      String
+  outcome   String // created | existing | ok | rejected | rate_limited
+  reason    String?
+  target    String? // store:<id> or partner:<id>
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([apiKeyId, createdAt])
 }

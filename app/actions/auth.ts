@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { attempt, clientIp, parseForm, type FormState } from "@/lib/actions";
+import { claimAgentStores } from "@/lib/agents/stores";
 import { checkCode, endSession, homeFor, requestCode, startSession } from "@/lib/auth";
 import { passwordSignIn } from "@/lib/auth/password";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -228,6 +229,9 @@ export async function verifyAction(_: FormState, form: FormData): Promise<FormSt
     const code = String(form.get("code") ?? "");
     const user = await checkCode(pending.phone, code);
     await startSession(user.id);
+    // A store an agent set up from its DM, registered with this number: the code confirms it
+    // and the user becomes its owner (lib/agents/stores.ts).
+    const claimed = await claimAgentStores(user.id);
 
     let to = pending.next ?? homeFor(user);
     if (pending.purpose === "join" && pending.join) {
@@ -259,6 +263,10 @@ export async function verifyAction(_: FormState, form: FormData): Promise<FormSt
     } else if (pending.purpose === "signin") {
       const fresh = await db.user.findUniqueOrThrow({ where: { id: user.id } });
       to = pending.next ?? homeFor(fresh);
+      if (claimed.length) {
+        await openStore(claimed[0]);
+        to = "/store/setup";
+      }
     }
     await clearPending();
     redirect(to);

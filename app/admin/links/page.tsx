@@ -21,7 +21,7 @@ import { db } from "@/lib/db";
 import { CAMPAIGN_TARGETS, type LinkRow, linkStats, periodOf } from "@/lib/links";
 import { usd } from "@/lib/money";
 import { KIND_LABEL, PERIODS, pctText } from "@/lib/links/format";
-import { formatDate } from "@/lib/time";
+import { formatDate, formatDateTime } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Links" };
 
@@ -82,6 +82,7 @@ export default async function LinksPage({ searchParams }: PageProps<"/admin/link
     }),
     db.apiKey.findMany({ orderBy: { createdAt: "desc" } }),
   ]);
+  const agentCalls = await db.agentCall.findMany({ orderBy: { createdAt: "desc" }, take: 50 });
   const base = process.env.APP_URL ?? "";
 
   return (
@@ -237,13 +238,19 @@ export default async function LinksPage({ searchParams }: PageProps<"/admin/link
       </section>
 
       <section className="flex flex-col gap-3">
-        <SectionTitle>API access (for Grok)</SectionTitle>
+        <SectionTitle>API access (Grok and agents)</SectionTitle>
         <Card className="flex flex-col gap-4 text-[15px]">
           <p>
             A key lets a bot make campaign links and read their results through the API at{" "}
             <code>{base}/api/v1</code>. It sees campaign links in full and only totals for partner,
             member and shop links: no names or phone numbers. Give each bot its own key and revoke
             it if it leaks.
+          </p>
+          <p>
+            An <strong>Agent API</strong> key opens <code>{base}/api/agent</code> instead: agents
+            create stores from a store&apos;s DM as drafts, record store reviews and make promoter
+            codes. They can&apos;t publish a store or see members. The two kinds don&apos;t open
+            each other&apos;s API, and the stats key opens neither.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <CopyButton text={grokBrief(base)} label="Copy instructions for Grok" />
@@ -262,12 +269,18 @@ export default async function LinksPage({ searchParams }: PageProps<"/admin/link
                   className="w-56"
                 />
               </Field>
+              <Field label="Opens" htmlFor="k-scope">
+                <Select id="k-scope" name="scope" defaultValue="links" className="w-56">
+                  <option value="links">Links API (/api/v1)</option>
+                  <option value="agent">Agent API (/api/agent)</option>
+                </Select>
+              </Field>
               <SubmitButton variant="secondary">Make key</SubmitButton>
             </div>
             <FormResultCopy field="key" />
           </ActionForm>
           {keys.length > 0 && (
-            <Table head={["Key", "Made", "Last used", ""]}>
+            <Table head={["Key", "Opens", "Made", "Last used", ""]}>
               {keys.map((k) => (
                 <tr key={k.id}>
                   <td>
@@ -275,6 +288,7 @@ export default async function LinksPage({ searchParams }: PageProps<"/admin/link
                     <code className="text-muted text-xs">{k.prefix}…</code>{" "}
                     {k.revokedAt && <Chip tone="grey">Revoked</Chip>}
                   </td>
+                  <td>{k.scope === "agent" ? "Agent API" : "Links API"}</td>
                   <td>{formatDate(k.createdAt, now)}</td>
                   <td>{k.lastUsedAt ? formatDate(k.lastUsedAt, now) : "Never"}</td>
                   <td className="text-right">
@@ -285,6 +299,47 @@ export default async function LinksPage({ searchParams }: PageProps<"/admin/link
                           Revoke
                         </SubmitButton>
                       </ActionForm>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </Table>
+          )}
+        </Card>
+        <Card className="flex flex-col gap-3">
+          <SectionTitle>Agent API log</SectionTitle>
+          {agentCalls.length === 0 ? (
+            <p className="text-muted text-sm">No agent calls yet.</p>
+          ) : (
+            <Table head={["When", "Agent", "Call", "Outcome", "What"]}>
+              {agentCalls.map((c) => (
+                <tr key={c.id}>
+                  <td className="whitespace-nowrap">{formatDateTime(c.createdAt)}</td>
+                  <td>{c.agent}</td>
+                  <td className="font-mono text-xs">
+                    {c.method} {c.path.replace("/api/agent", "")}
+                  </td>
+                  <td>
+                    <Chip
+                      tone={
+                        c.outcome === "created"
+                          ? "green"
+                          : c.outcome === "rejected" || c.outcome === "rate_limited"
+                            ? "red"
+                            : "grey"
+                      }
+                    >
+                      {c.outcome}
+                    </Chip>
+                    {c.reason && <span className="text-muted block text-xs">{c.reason}</span>}
+                  </td>
+                  <td className="text-xs">
+                    {c.target?.startsWith("store:") ? (
+                      <Link href={`/admin/stores/${c.target.slice(6)}`}>store</Link>
+                    ) : c.target?.startsWith("partner:") ? (
+                      <Link href="/admin/partners">promoter</Link>
+                    ) : (
+                      "–"
                     )}
                   </td>
                 </tr>

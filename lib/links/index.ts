@@ -399,15 +399,30 @@ export async function linkDaily(kind: LinkKind, ref: string, period: Period) {
 const hashKey = (raw: string) => createHash("sha256").update(raw).digest("hex");
 
 /** Make an API key. The full key is returned once and never stored. */
-export async function createApiKey(name: string, adminId: string) {
+/**
+ * What a key opens. "links": the links API (/api/v1). "agent": the agent API (/api/agent):
+ * create stores as drafts, record store reviews, make promoter codes. A key opens one only.
+ */
+export type ApiKeyScope = "links" | "agent";
+export const API_KEY_SCOPES: ApiKeyScope[] = ["links", "agent"];
+
+export async function createApiKey(name: string, adminId: string, scope: ApiKeyScope = "links") {
   const label = name.trim().replace(/\s+/g, " ").slice(0, 60);
   if (!label) throw new AppError("INVALID_INPUT", "Name the key, e.g. Grok.");
+  if (!API_KEY_SCOPES.includes(scope))
+    throw new AppError("INVALID_INPUT", "Pick what the key opens.");
   const raw = `loop_${randomBytes(24).toString("base64url")}`;
   return transaction(async (tx) => {
     const k = await tx.apiKey.create({
-      data: { name: label, prefix: raw.slice(0, 9), hash: hashKey(raw), createdById: adminId },
+      data: {
+        name: label,
+        prefix: raw.slice(0, 9),
+        hash: hashKey(raw),
+        scope,
+        createdById: adminId,
+      },
     });
-    await audit(tx, adminId, "apikey.created", `apikey:${k.id}`, { name: label });
+    await audit(tx, adminId, "apikey.created", `apikey:${k.id}`, { name: label, scope });
     return { id: k.id, name: label, key: raw };
   });
 }
@@ -422,12 +437,12 @@ export async function revokeApiKey(id: string, adminId: string) {
   });
 }
 
-/** The key behind an `Authorization: Bearer loop_…` header, or null. Marks it used. */
-export async function verifyApiKey(header: string | null) {
+/** The key behind an `Authorization: Bearer loop_…` header, for this scope, or null. Marks it used. */
+export async function verifyApiKey(header: string | null, scope: ApiKeyScope = "links") {
   const raw = /^Bearer\s+(loop_[A-Za-z0-9_-]{20,})$/.exec(header?.trim() ?? "")?.[1];
   if (!raw) return null;
   const k = await db.apiKey.findUnique({ where: { hash: hashKey(raw) } });
-  if (!k || k.revokedAt) return null;
+  if (!k || k.revokedAt || k.scope !== scope) return null;
   await db.apiKey.update({ where: { id: k.id }, data: { lastUsedAt: new Date() } });
   return k;
 }

@@ -53,7 +53,8 @@ export async function archiveCampaignAction(_: FormState, form: FormData): Promi
 export async function createApiKeyAction(_: FormState, form: FormData): Promise<FormState> {
   return attempt(async () => {
     const { adminId } = await admin();
-    const k = await createApiKey(String(form.get("name") ?? ""), adminId);
+    const scope = form.get("scope") === "agent" ? "agent" : "links";
+    const k = await createApiKey(String(form.get("name") ?? ""), adminId, scope);
     revalidatePath("/admin/links");
     return {
       status: "ok",

@@ -64,13 +64,25 @@ export default async function SignupsPage({ searchParams }: PageProps<"/admin/si
           {rows.map((r) => (
             <tr key={r.id}>
               <td>
-                {r.status === "unverified" ? (
+                {r.status === "unverified" && !r.agent ? (
                   <span className="font-medium">{r.name}</span>
                 ) : (
                   <Link href={`/admin/stores/${r.id}`} className="font-medium">
                     {r.name}
                   </Link>
                 )}
+                {r.agent && (
+                  <span className="mt-1 flex flex-wrap gap-1">
+                    <Chip tone="blue">Created by agent</Chip>
+                    {r.agentReview === "qualified" && r.status !== "live" && (
+                      <Chip tone="amber">Agent-confirmed, awaiting publish</Chip>
+                    )}
+                    {r.agentReview === "not_qualified" && (
+                      <Chip tone="red">Agent: not qualified</Chip>
+                    )}
+                  </span>
+                )}
+                {r.agent && <span className="text-muted block text-xs">{r.agent.dmSource}</span>}
               </td>
               <td className="whitespace-nowrap">
                 {viewer && r.phone ? (
@@ -97,7 +109,9 @@ export default async function SignupsPage({ searchParams }: PageProps<"/admin/si
               <td>
                 <Chip tone={TONE[r.status]}>
                   {r.status === "unverified"
-                    ? "Unverified"
+                    ? r.agent
+                      ? "Draft"
+                      : "Unverified"
                     : r.status === "live"
                       ? "Live"
                       : "Verified"}

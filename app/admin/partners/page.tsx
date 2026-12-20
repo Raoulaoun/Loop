@@ -23,7 +23,7 @@ import { usd } from "@/lib/money";
 import { payableFor } from "@/lib/partners/earnings";
 import { formatPhone } from "@/lib/phone";
 import { getAllSettings } from "@/lib/settings";
-import { formatDate, formatMonthKey } from "@/lib/time";
+import { formatDate, formatDateTime, formatMonthKey } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Partners" };
 
@@ -160,7 +160,11 @@ export default async function PartnersPage({ searchParams }: PageProps<"/admin/p
       </section>
 
       <section className="flex flex-col gap-3">
-        <SectionTitle>Partners</SectionTitle>
+        <SectionTitle>Partners and promoters</SectionTitle>
+        <p className="text-muted text-sm">
+          Promoter codes made by agents show here too. Pausing a code stops new sign-ups being
+          credited to it; members who already joined with it stay credited.
+        </p>
         {partners.length === 0 ? (
           <Empty>No approved partners yet.</Empty>
         ) : (
@@ -177,6 +181,23 @@ export default async function PartnersPage({ searchParams }: PageProps<"/admin/p
                     <span className="text-muted text-xs">
                       {intro ? "Introducer" : "Creator"} ·{" "}
                       {p.user ? formatPhone(p.user.phone) : "no account"}
+                      {p.instagram && (
+                        <>
+                          {" · "}
+                          <a
+                            href={`https://instagram.com/${p.instagram}`}
+                            target="_blank"
+                            rel="noopener noreferrer nofollow"
+                          >
+                            @{p.instagram}
+                          </a>
+                        </>
+                      )}
+                      <br />
+                      {p.createdBy?.startsWith("agent:")
+                        ? `Made by ${p.createdBy.slice(6)}`
+                        : "Applied on /earn"}{" "}
+                      · {formatDateTime(p.createdAt)}
                     </span>
                   </td>
                   <td className="font-mono">{p.code}</td>
@@ -208,7 +229,7 @@ export default async function PartnersPage({ searchParams }: PageProps<"/admin/p
                   <td>
                     {intro
                       ? `${p._count.introducedStores} stores`
-                      : `${p._count.members} members · ${active.get(p.id) ?? 0} active`}
+                      : `${p._count.members} joined · ${active.get(p.id) ?? 0} claimed`}
                   </td>
                   <td className={pay.payable ? "text-emerald font-medium" : ""}>
                     {usd(pay.dueCents)}

@@ -144,6 +144,7 @@ export function StoreStatusChip({
     ],
     SETTING_UP: ["blue", "Setting up"],
     SUSPENDED: ["red", "Suspended"],
+    UNVERIFIED: ["grey", "Number not confirmed"],
   };
   const [tone, label] = map[status] ?? ["grey", status];
   return <Chip tone={tone}>{label}</Chip>;

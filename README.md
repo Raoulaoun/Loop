@@ -228,6 +228,30 @@ keep the password it prints, and set `BOT_VIEWER_LOGIN` and `BOT_VIEWER_PASSWORD
 The next deploy creates that account if it doesn't exist (it never changes an existing one); then
 remove both variables.
 
+## Agent API (stores from DMs, promoter codes)
+
+Loop's agents can create stores from the pack a store sent by DM, check pending stores against
+Loop's qualification list, and make promoter codes (`lib/agents/`, tests in
+`tests/rules/agents.test.ts`). Make a key in Admin → Links → API access with **Opens: Agent API**
+(shown once, only its hash is kept, one per agent, revoke there). It opens only `/api/agent/*`;
+a links key, the stats key or no key gets 401. 60 requests an hour per key; every call is in the
+**Agent API log** on the Links page. `GET /api/agent` (with the key) describes the endpoints.
+
+- `POST /api/agent/stores` creates the store as a draft (`UNVERIFIED`, no owner, page, photos and
+  perk as drafts). Same name, slug, Instagram or WhatsApp number as an existing store returns that
+  store instead. A field like `status` or `live` is refused: agents never publish.
+- The owner signs in at `/signin` with the store's WhatsApp number: the code links them as owner.
+  Or Raoul ticks "I confirmed the number" when he presses **Publish** on the store's admin page,
+  which runs the normal store approval (page, photos and perk go live, founding credit optional).
+- `GET /api/agent/stores?status=pending`, `GET /api/agent/stores/{id}`,
+  `GET /api/agent/stores/criteria` (the checklist from Admin → Settings → Store qualifications),
+  `POST /api/agent/stores/{id}/review` with `qualified` / `not_qualified`, the checklist and a
+  reason. Qualified shows as "Agent-confirmed, awaiting publish"; it never publishes.
+- `POST /api/agent/promoters` (`instagram`, `display_name`, optional `code`) makes an approved
+  creator partner with the default share, or returns the code that handle already has. Links:
+  `/r/<code>` (counts clicks, keeps the code 30 days) and `/join?ref=<code>`. Pausing the partner
+  in Admin → Partners stops new sign-ups being credited to it.
+
 ## Monitoring
 
 **Admin → Activity** (`/admin/activity`) shows:

@@ -3,6 +3,9 @@ import type { LedgerType, PerkStatus, StoreStatus } from "@/lib/generated/prisma
 import { settingDefaults } from "@/lib/settings";
 
 export const TABLES = [
+  "AgentCall",
+  "AgentReview",
+  "AgentIntake",
   "BotExport",
   "PasswordAttempt",
   "JoinVisit",
