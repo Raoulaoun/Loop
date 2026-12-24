@@ -261,13 +261,74 @@ export async function agentCreateStore(
         },
       });
     }
+    const placed = await onboardForOwner(tx, store.id, now);
     await audit(tx, null, "agent.store.create", `store:${store.id}`, {
       agent: agent.name,
       apiKeyId: agent.id,
       dmSource: input.dm_source,
+      status: placed,
     });
     return { storeId: store.id, created: true };
   });
+}
+
+/**
+ * Loop sets the store up on the owner's behalf: the account for the store's WhatsApp number is
+ * made (or the existing one used) and linked as owner, so the owner signs in at /signin with that
+ * number whenever they like. A complete store goes straight into the review queue (IN_REVIEW);
+ * one missing a step waits in SETTING_UP for the owner or the team to finish it. Never live.
+ */
+export async function onboardForOwner(tx: Tx, storeId: string, now = new Date()) {
+  const store = await tx.store.findUniqueOrThrow({
+    where: { id: storeId },
+    include: { ...SETUP_INCLUDE, users: { where: { role: "STORE_OWNER" } } },
+  });
+  if (!store.signupPhone) throw new AppError("INVALID_INPUT", "This store has no WhatsApp number.");
+  if (store.users.length === 0) {
+    const existing = await tx.user.findUnique({ where: { phone: store.signupPhone } });
+    const user =
+      existing ??
+      (await tx.user.create({
+        data: { phone: store.signupPhone, roles: ["STORE_OWNER"], name: store.name },
+      }));
+    if (!user.roles.includes("STORE_OWNER"))
+      await tx.user.update({
+        where: { id: user.id },
+        data: { roles: [...user.roles, "STORE_OWNER"] },
+      });
+    await tx.storeUser.create({ data: { storeId, userId: user.id, role: "STORE_OWNER" } });
+  }
+  const complete = stepsFor(store).every((s) => s.done || s.key === "account");
+  if (store.status === "UNVERIFIED" || store.status === "SETTING_UP") {
+    await tx.store.update({
+      where: { id: storeId },
+      data: {
+        status: "SETTING_UP",
+        verifiedAt: store.verifiedAt ?? now,
+        ownerConfirmedBy: store.ownerConfirmedBy ?? "team",
+      },
+    });
+    if (complete) {
+      await submitStoreTx(tx, storeId);
+      return "in_review" as const;
+    }
+    return "setting_up" as const;
+  }
+  return store.status.toLowerCase();
+}
+
+/** Agent stores saved as drafts before accounts were made for them: set them up the same way. */
+export async function adoptAgentDrafts(now = new Date()) {
+  const drafts = await db.store.findMany({
+    where: { status: "UNVERIFIED", intake: { isNot: null } },
+    select: { id: true },
+  });
+  for (const d of drafts)
+    await transaction(async (tx) => {
+      const placed = await onboardForOwner(tx, d.id, now);
+      await audit(tx, null, "agent.store.adopt", `store:${d.id}`, { status: placed });
+    });
+  return drafts.length;
 }
 
 // ─── Read (agents) ───────────────────────────────────────────────────────────

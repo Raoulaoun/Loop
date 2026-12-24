@@ -115,6 +115,19 @@ export async function startStoreSignup(
     // signing up with that number keeps what the agent entered and only records the terms.
     if (existing && (await tx.agentIntake.findUnique({ where: { storeId: existing.id } })))
       return tx.store.update({ where: { id: existing.id }, data: { termsAcceptedAt: now } });
+    // Loop already set this number's store up for them (lib/agents/stores.ts): sign in instead.
+    if (
+      !existing &&
+      (await tx.store.findFirst({
+        where: { signupPhone: phone, intake: { isNot: null }, status: { not: "UNVERIFIED" } },
+      }))
+    )
+      throw new AppError("INVALID_INPUT", undefined, {
+        fields: {
+          phone:
+            "Loop already set up your store for this number. Sign in with it to open your panel.",
+        },
+      });
     const data = {
       name,
       categoryId: category.id,

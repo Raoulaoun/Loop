@@ -35,6 +35,7 @@ export default async function StoresPage({ searchParams }: PageProps<"/admin/sto
     include: {
       category: true,
       introducer: { select: { displayName: true } },
+      intake: { select: { agent: true } },
       _count: { select: { leads: { where: { createdAt: { gte: start } } } } },
     },
     orderBy: { createdAt: "desc" },
@@ -97,6 +98,7 @@ export default async function StoresPage({ searchParams }: PageProps<"/admin/sto
                   <Link href={`/admin/stores/${s.id}`} className="font-medium">
                     {s.name}
                   </Link>
+                  {s.intake && <span className="text-muted block text-xs">Created by agent</span>}
                 </td>
                 <td>
                   <StoreStatusChip status={s.status} pauseReason={s.pauseReason} />

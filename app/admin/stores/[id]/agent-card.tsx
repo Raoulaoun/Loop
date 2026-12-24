@@ -30,7 +30,10 @@ export async function AgentCard({ storeId, viewer }: { storeId: string; viewer: 
     include: {
       ...SETUP_INCLUDE,
       intake: true,
-      users: { where: { role: "STORE_OWNER" }, select: { userId: true } },
+      users: {
+        where: { role: "STORE_OWNER" },
+        select: { userId: true, user: { select: { verifiedAt: true } } },
+      },
       agentReviews: { orderBy: { createdAt: "desc" }, take: 10 },
     },
   });
@@ -57,11 +60,13 @@ export async function AgentCard({ storeId, viewer }: { storeId: string; viewer: 
             {formatDate(store.intake.consentAt, now)}
           </DefinitionRow>
           <DefinitionRow label="Owner">
-            {owner
-              ? "Signed in with the number"
-              : store.ownerConfirmedBy?.startsWith("admin:")
-                ? "Number confirmed by admin; owner hasn't signed in yet"
-                : `Not signed in yet${viewer ? "" : ` · ${store.signupPhone ? formatPhone(store.signupPhone) : "–"}`}`}
+            {`${
+              !owner
+                ? "No account yet"
+                : store.users.some((u) => u.user.verifiedAt)
+                  ? "Account made; the owner has signed in"
+                  : "Account made; the owner hasn't signed in yet"
+            }${viewer || !store.signupPhone ? "" : ` · signs in with ${formatPhone(store.signupPhone)}`}`}
           </DefinitionRow>
           <div className="border-mint-line border-b py-3 text-[15px]">
             <p>Offer as the store wrote it</p>

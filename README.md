@@ -237,12 +237,15 @@ Loop's qualification list, and make promoter codes (`lib/agents/`, tests in
 a links key, the stats key or no key gets 401. 60 requests an hour per key; every call is in the
 **Agent API log** on the Links page. `GET /api/agent` (with the key) describes the endpoints.
 
-- `POST /api/agent/stores` creates the store as a draft (`UNVERIFIED`, no owner, page, photos and
-  perk as drafts). Same name, slug, Instagram or WhatsApp number as an existing store returns that
-  store instead. A field like `status` or `live` is refused: agents never publish.
-- The owner signs in at `/signin` with the store's WhatsApp number: the code links them as owner.
-  Or Raoul ticks "I confirmed the number" when he presses **Publish** on the store's admin page,
-  which runs the normal store approval (page, photos and perk go live, founding credit optional).
+- `POST /api/agent/stores` creates the store and its owner's account for the store's WhatsApp
+  number (Loop sets it up on the owner's behalf; they sign in at `/signin` with that number any
+  time). A complete store goes straight into the Review queue; one missing a step waits in
+  Setting up. It shows in Admin → Stores either way, tagged "Created by agent". Same name, slug,
+  Instagram or WhatsApp number as an existing store returns that store instead. A field like
+  `status` or `live` is refused: agents never publish. `/store/signup` with that number is told
+  to sign in instead.
+- Approving it in the Review queue (or **Publish** on its admin page) takes it live like any
+  store, and the store hears it on WhatsApp.
 - `GET /api/agent/stores?status=pending`, `GET /api/agent/stores/{id}`,
   `GET /api/agent/stores/criteria` (the checklist from Admin → Settings → Store qualifications),
   `POST /api/agent/stores/{id}/review` with `qualified` / `not_qualified`, the checklist and a

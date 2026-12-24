@@ -109,6 +109,8 @@ async function ReviewCard({ item, foundingLeads }: { item: ReviewItem; foundingL
         perks: { where: { status: "IN_REVIEW" } },
         users: { include: { user: true } },
         introducer: true,
+        intake: true,
+        agentReviews: { orderBy: { createdAt: "desc" }, take: 1 },
       },
     });
     if (!s) return null;
@@ -128,6 +130,17 @@ async function ReviewCard({ item, foundingLeads }: { item: ReviewItem; foundingL
           <DefinitionRow label="Owner">
             {owner?.name} · {owner ? formatPhone(owner.phone) : ""}
           </DefinitionRow>
+          {s.intake && (
+            <DefinitionRow label="Set up by">
+              {s.intake.agent} · {s.intake.dmSource}
+            </DefinitionRow>
+          )}
+          {s.agentReviews[0] && (
+            <DefinitionRow label="Agent check">
+              {s.agentReviews[0].result === "qualified" ? "Qualified" : "Not qualified"} ·{" "}
+              {s.agentReviews[0].reason}
+            </DefinitionRow>
+          )}
           <DefinitionRow label="Receipts to">
             {s.receiptsBy === "EMAIL" ? s.invoiceEmail : "WhatsApp"}
           </DefinitionRow>

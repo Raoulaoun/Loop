@@ -20,6 +20,7 @@ import { IDLE } from "@/lib/actions";
 import { AGENT_RATE_LIMIT, resetAgentRateLimit } from "@/lib/agents/auth";
 import { isPrivateAddress, sniffImage } from "@/lib/agents/images";
 import { instagramHandle } from "@/lib/agents/promoters";
+import { adoptAgentDrafts } from "@/lib/agents/stores";
 import { startSession } from "@/lib/auth/session";
 import { resetBotRateLimit } from "@/lib/bot/auth";
 import { db } from "@/lib/db";
@@ -108,7 +109,7 @@ const pack = (over: Record<string, unknown> = {}) => ({
 });
 
 describe("agent store onboarding (brief 04)", () => {
-  it("1–2, 5: creates one draft store, not live, not public; the same pack returns it; every call is logged", async () => {
+  it("1–2, 5: creates one store with its owner account, in the review queue, not live or public; the same pack returns it; every call is logged", async () => {
     const { agentKey } = await setup();
     const body = pack();
     const res = await storesRoute.POST(req("POST", "/api/agent/stores", agentKey, body), {});
@@ -119,8 +120,9 @@ describe("agent store onboarding (brief 04)", () => {
       name: "QA Candles",
       slug: "qa-candles",
       source: "agent",
-      status: "unverified",
-      review_stage: "draft",
+      status: "in_review",
+      review_stage: "in_review_queue",
+      owner_confirmed: true,
       live: false,
       instagram: "qa.candles",
       offer_text: "15% off your first order for Loop members",
@@ -134,12 +136,18 @@ describe("agent store onboarding (brief 04)", () => {
 
     const store = await db.store.findUniqueOrThrow({
       where: { id: out.store.id },
-      include: { perks: true, photos: true, intake: true, users: true },
+      include: { perks: true, photos: true, intake: true, users: { include: { user: true } } },
     });
-    expect(store.status).toBe("UNVERIFIED");
-    expect(store.users).toHaveLength(0);
-    expect(store.perks.map((p) => p.status)).toEqual(["DRAFT"]);
-    expect(store.photos.every((p) => p.reviewStatus === "DRAFT")).toBe(true);
+    expect([store.status, store.ownerConfirmedBy]).toEqual(["IN_REVIEW", "team"]);
+    // The owner's account is made for the store's number; they sign in with it any time.
+    expect(store.users.map((u) => [u.role, u.user.phone, u.user.roles])).toEqual([
+      ["STORE_OWNER", body.whatsapp.replace(/\s/g, ""), ["STORE_OWNER"]],
+    ]);
+    expect(store.perks.map((p) => p.status)).toEqual(["IN_REVIEW"]);
+    expect(store.photos.every((p) => p.reviewStatus === "WAITING")).toBe(true);
+    expect(
+      await db.reviewItem.count({ where: { kind: "STORE", refId: store.id, status: "WAITING" } }),
+    ).toBe(1);
     expect(store.intake).toMatchObject({ agent: "Store onboarding bot", dmSource: body.dm_source });
     expect(await getPublicStore("qa-candles")).toBeNull();
     expect(await listVisiblePerks()).toHaveLength(0);
@@ -297,7 +305,7 @@ describe("agent store onboarding (brief 04)", () => {
       review_stage: "agent_confirmed_awaiting_publish",
       live: false,
     });
-    expect((await db.store.findUniqueOrThrow({ where: { id } })).status).toBe("UNVERIFIED");
+    expect((await db.store.findUniqueOrThrow({ where: { id } })).status).toBe("IN_REVIEW");
 
     const n = await reviewRoute.POST(
       req("POST", `/api/agent/stores/${id}/review`, agentKey, {
@@ -345,34 +353,23 @@ describe("agent store onboarding (brief 04)", () => {
     ).toBe(404);
   });
 
-  it("6: admin publishes (confirming the number) and the store goes live like a sign-up store; 7: the owner then signs in and gets the panel", async () => {
+  it("6–7: approving it in the review queue takes it live like a sign-up store; the owner signs in with the number and gets the panel", async () => {
     const { admin, agentKey } = await setup();
     const body = pack();
-    const created = await (
-      await storesRoute.POST(req("POST", "/api/agent/stores", agentKey, body), {})
-    ).json();
-    const id = created.store.id;
+    const id = (
+      await (await storesRoute.POST(req("POST", "/api/agent/stores", agentKey, body), {})).json()
+    ).store.id;
+    // It shows in Admin → Stores (which lists every store but unconfirmed sign-ups).
+    expect(await db.store.count({ where: { id, status: { not: "UNVERIFIED" } } })).toBe(1);
 
     await startSession(admin.id);
-    // Without ticking the number confirmation, nothing happens.
-    const refused = await publishAgentStoreAction(
-      IDLE,
-      form({ storeId: id, foundingCredit: "on" }),
-    );
-    expect(refused.status).toBe("error");
-    expect((await db.store.findUniqueOrThrow({ where: { id } })).status).toBe("UNVERIFIED");
-
-    const ok = await publishAgentStoreAction(
-      IDLE,
-      form({ storeId: id, numberConfirmed: "on", foundingCredit: "on" }),
-    );
+    const ok = await publishAgentStoreAction(IDLE, form({ storeId: id, foundingCredit: "on" }));
     expect(ok).toMatchObject({ status: "ok" });
     const live = await db.store.findUniqueOrThrow({
       where: { id },
       include: { perks: true, photos: true, profile: true },
     });
     expect(live.status).toBe("LIVE");
-    expect(live.ownerConfirmedBy).toBe(`admin:${admin.id}`);
     expect(live.perks.map((p) => p.status)).toEqual(["LIVE"]);
     expect(live.photos.every((p) => p.reviewStatus === "APPROVED")).toBe(true);
     expect(live.profile?.reviewStatus).toBe("APPROVED");
@@ -381,74 +378,101 @@ describe("agent store onboarding (brief 04)", () => {
       status: "APPROVED",
       decidedById: admin.id,
     });
-    const actions = (await db.auditLog.findMany({ where: { target: `store:${id}` } })).map(
-      (a) => a.action,
-    );
-    expect(actions).toEqual(expect.arrayContaining(["store.number_confirmed", "store.submit"]));
+    // The store hears it's live on its WhatsApp number.
+    expect(
+      await db.message.count({
+        where: { toPhone: body.whatsapp.replace(/\s/g, ""), template: "store_review_result" },
+      }),
+    ).toBe(1);
 
-    // The owner signs in with the registered number: the code links them to the store.
+    // The owner signs in at /signin with the registered number and lands in the store panel.
     resetFakeRequest();
     await redirected(signInAction(IDLE, form({ phone: body.whatsapp as string })));
-    const pending = await getPending();
-    const to = await redirected(verifyAction(IDLE, form({ code: pending!.devCode! })));
-    expect(to).toBe("/store/setup");
+    const to = await redirected(verifyAction(IDLE, form({ code: (await getPending())!.devCode! })));
+    expect(to).toBe("/store");
     const owner = await db.storeUser.findFirstOrThrow({
       where: { storeId: id },
       include: { user: true },
     });
-    expect(owner.role).toBe("STORE_OWNER");
-    expect(owner.user.roles).toContain("STORE_OWNER");
+    expect(owner.user.verifiedAt).not.toBeNull();
+    expect(await db.storeUser.count()).toBe(1);
   });
 
-  it("7: before publishing, the owner signing in with the number confirms it; then admin publishes without the tick", async () => {
+  it("a pack missing a step waits in setting up with its owner account; publishing says what's missing", async () => {
     const { admin, agentKey } = await setup();
-    const body = pack();
     const id = (
-      await (await storesRoute.POST(req("POST", "/api/agent/stores", agentKey, body), {})).json()
-    ).store.id;
-    // Someone else's number signing in gets nothing.
-    await redirected(signInAction(IDLE, form({ phone: phone() })));
-    await redirected(verifyAction(IDLE, form({ code: (await getPending())!.devCode! })));
-    expect(await db.storeUser.count()).toBe(0);
-
-    resetFakeRequest();
-    await redirected(signInAction(IDLE, form({ phone: body.whatsapp as string })));
-    await redirected(verifyAction(IDLE, form({ code: (await getPending())!.devCode! })));
-    const s = await db.store.findUniqueOrThrow({ where: { id } });
-    expect([s.status, s.ownerConfirmedBy]).toEqual(["SETTING_UP", "code"]);
-    expect(await db.storeUser.count({ where: { storeId: id } })).toBe(1);
-
-    resetFakeRequest();
+      await (
+        await storesRoute.POST(
+          req("POST", "/api/agent/stores", agentKey, pack({ logo: undefined, perk: undefined })),
+          {},
+        )
+      ).json()
+    ).store;
+    expect(id).toMatchObject({ status: "setting_up", owner_confirmed: true });
+    expect(id.missing_before_publish).toEqual(["Add your logo", "Create your first perk"]);
     await startSession(admin.id);
-    expect(await publishAgentStoreAction(IDLE, form({ storeId: id }))).toMatchObject({
-      status: "ok",
-    });
-    // Launched without founding credit: live, then paused until it has credit (rule 6).
-    const after = await db.store.findUniqueOrThrow({ where: { id } });
-    expect([after.liveAt !== null, after.status, after.pauseReason]).toEqual([
-      true,
-      "PAUSED",
-      "BALANCE",
-    ]);
+    const r = await publishAgentStoreAction(IDLE, form({ storeId: id.id }));
+    expect(r.message).toMatch(/Still missing: add your logo, create your first perk/);
+    expect((await db.store.findUniqueOrThrow({ where: { id: id.id } })).status).toBe("SETTING_UP");
   });
 
-  it("8: /store/signup with an agent draft's number keeps the agent's details; a new number still signs up as before", async () => {
+  it("a member's number becomes the owner without losing the membership", async () => {
+    const { agentKey } = await setup();
+    const m = await makeMember();
+    const u = await db.user.findUniqueOrThrow({ where: { id: m.userId } });
+    await storesRoute.POST(
+      req("POST", "/api/agent/stores", agentKey, pack({ whatsapp: u.phone })),
+      {},
+    );
+    const after = await db.user.findUniqueOrThrow({
+      where: { id: u.id },
+      include: { stores: true },
+    });
+    expect(after.roles).toEqual(expect.arrayContaining(["MEMBER", "STORE_OWNER"]));
+    expect(after.stores).toHaveLength(1);
+  });
+
+  it("drafts saved before accounts were made get their account and move on (deploy step)", async () => {
+    const { category } = await setup();
+    const number = phone();
+    const store = await db.store.create({
+      data: {
+        name: "Old Draft",
+        slug: "old-draft",
+        categoryId: category.id,
+        leadPriceCents: 150,
+        status: "UNVERIFIED",
+        signupPhone: number,
+        profile: { create: { whatsapp: number } },
+        intake: {
+          create: {
+            apiKeyId: "k",
+            agent: "bot",
+            dmSource: "dm",
+            offerText: "10%",
+            consentAt: new Date(),
+          },
+        },
+      },
+    });
+    expect(await adoptAgentDrafts()).toBe(1);
+    const s = await db.store.findUniqueOrThrow({
+      where: { id: store.id },
+      include: { users: { include: { user: true } } },
+    });
+    expect([s.status, s.users[0]?.user.phone]).toEqual(["SETTING_UP", number]);
+    expect(await adoptAgentDrafts()).toBe(0);
+  });
+
+  it("8: /store/signup with a number Loop already set up says to sign in; a new number signs up as before", async () => {
     const { agentKey, category } = await setup();
     const body = pack();
-    const id = (
-      await (await storesRoute.POST(req("POST", "/api/agent/stores", agentKey, body), {})).json()
-    ).store.id;
-    await redirected(
-      storeSignupAction(
-        IDLE,
-        form({ storeName: "Typed Name", categoryId: category.id, phone: body.whatsapp as string }),
-      ),
+    await storesRoute.POST(req("POST", "/api/agent/stores", agentKey, body), {});
+    const r = await storeSignupAction(
+      IDLE,
+      form({ storeName: "Typed Name", categoryId: category.id, phone: body.whatsapp as string }),
     );
-    const s = await db.store.findUniqueOrThrow({ where: { id } });
-    expect(s.name).toBe("QA Candles");
-    expect(s.termsAcceptedAt).not.toBeNull();
-    await redirected(verifyAction(IDLE, form({ code: (await getPending())!.devCode! })));
-    expect((await db.store.findUniqueOrThrow({ where: { id } })).status).toBe("SETTING_UP");
+    expect(r.fields?.phone).toMatch(/Sign in with it/);
     expect(await db.store.count()).toBe(1);
 
     resetFakeRequest();

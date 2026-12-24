@@ -5,7 +5,7 @@ export const GET = withAgentKey(async () => ({
   status: 200,
   body: {
     about:
-      "Loop agent API. Create stores from the pack a store sent by DM (always as drafts), check pending stores against Loop's qualification list, and make promoter codes. Nothing here can publish a store or return member names or numbers.",
+      "Loop agent API. Create stores from the pack a store sent by DM, with the owner's account (never live until Loop's team approves), check pending stores against Loop's qualification list, and make promoter codes. Nothing here can publish a store or return member names or numbers.",
     auth: "Authorization: Bearer <agent key> (made in Loop admin → Links → Agent API).",
     rate_limit: `${AGENT_RATE_LIMIT} requests per hour per key. Every call is logged.`,
     endpoints: [
@@ -23,11 +23,12 @@ export const GET = withAgentKey(async () => ({
       {
         method: "POST",
         path: "/api/agent/stores",
-        does: "Create a store as a draft. If one already has the same name, slug, Instagram or WhatsApp number, it is returned instead (created: false).",
+        does: "Create the store and its owner's account (the owner signs in at loopcard.me/signin with the store's WhatsApp number). A complete store (about + area or Instagram, sell_type, logo, perk) goes straight to Loop's review queue; otherwise it waits in setting_up and missing_before_publish says what's left. If a store already has the same name, slug, Instagram or WhatsApp number, it is returned instead (created: false).",
         body: {
           store_name: "required",
           category: "required: a category name or id from /criteria",
-          whatsapp: "required: the store's WhatsApp number for leads; the owner signs in with it",
+          whatsapp:
+            "required: the store's WhatsApp number for leads; Loop makes the owner's account with it",
           instagram: "optional handle or link",
           website: "optional",
           about: "optional, up to 240 characters",
